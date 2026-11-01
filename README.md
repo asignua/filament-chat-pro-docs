@@ -415,6 +415,15 @@ suite; the server side of each is.
 
 See [CHANGELOG.md](CHANGELOG.md).
 
+## More plugins by asign
+
+- [Chat](https://filamentphp.com/plugins/asign-chat) — realtime conversations inside the panel
+- [Mail Log](https://filamentphp.com/plugins/asign-mail-log) — journal of outgoing mail
+- [Record Lock](https://filamentphp.com/plugins/asign-record-lock) — stop two people editing the same record
+- [Themes](https://filamentphp.com/plugins/asign-themes) — per-user and per-panel colour themes
+
+All plugins: <https://filamentphp.com/plugins?q=asign>
+
 ## License
 
 Filament Chat Pro is commercial software. See [LICENSE.md](https://github.com/asignua/filament-chat-pro-docs/blob/main/LICENSE.md).
