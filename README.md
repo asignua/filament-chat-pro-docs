@@ -27,6 +27,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Record references: drop a link to a panel record and it becomes a card | ✓ | ✓ |
 | Real time over Reverb / Pusher / Ably, or polling | ✓ | ✓ |
 | Presence: green "online" dot and "last seen", real time or polling | ✓ | ✓ |
+| Multi-tenancy: separate chats per Filament tenant (or your own tenancy) | ✓ | ✓ |
 | RTL, dark mode, 47 languages | ✓ | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
@@ -78,7 +79,7 @@ access to the private Composer repository. See [LICENSE.md](https://github.com/a
 - PHP 8.3+
 - Laravel 12 or 13
 - Filament 5
-- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.5` (installed with it as a dependency)
+- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.8` (installed with it as a dependency)
 - Real-time chat over Reverb or Pusher for the typing indicator (everything else works with polling)
 
 ## Installation
@@ -261,6 +262,16 @@ nothing — there is no channel to whisper on.
   SQLite's `LOWER` only folds ASCII, so on SQLite non-Latin text is matched case-sensitively (MySQL, MariaDB and PostgreSQL are fine), at least `search.min_length` characters (2),
   at most `search.limit` hits (30), newest first. Deleted messages are skipped; in a group you left you find only what was written
   before you left. Queries live in `MessageSearchRepository`. For millions of messages bring your own engine.
+
+### Multi-tenancy
+
+With [multi-tenancy](https://github.com/asignua/filament-chat#multi-tenancy) turned on in the free chat (`$panel->tenant(...)`, or `->resolveTenantUsing()`), Chat Pro stays inside the tenant too:
+
+- **Search** finds messages of the current tenant's conversations only — the same two people in two tenants never see each other's text across the line (a hit list kept from another tenant cannot be re-read either).
+- **Attachments**: a file is served only to someone who still belongs to the conversation's tenant.
+- **Typing**: the channel name carries the tenant (`filament-chat.tenant.{tenant}.conversation.{ulid}`) and is authorised against it.
+
+Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_filament_chat_conversations` migration. Without a tenant (console, queue) nothing is narrowed.
 
 ### New-message sound
 

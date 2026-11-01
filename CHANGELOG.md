@@ -2,6 +2,10 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.5.0 - 2026-11-01
+- Requires `asignua/filament-chat` ^1.8 (multi-tenancy).
+- New: multi-tenancy. Message search is limited to the current tenant's conversations (a test covers exactly that: the same people, the same word, two tenants, no leak), attachments are served only to people who still belong to the conversation's tenant, and the typing channel carries the tenant (`filament-chat.tenant.{tenant}.conversation.{ulid}`). Deleting a message tells the members on the tenant's channel. Without tenancy nothing changes.
+
 ## v1.4.0 - 2026-10-25
 - Requires `asignua/filament-chat` ^1.7 (presence).
 
