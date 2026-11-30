@@ -424,7 +424,7 @@ suite; the server side of each is.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](https://github.com/asignua/filament-chat-pro-docs/blob/main/CHANGELOG.md).
 
 ## More plugins by asign
 

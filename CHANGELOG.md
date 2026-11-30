@@ -2,6 +2,23 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.7.0 - 2026-11-30
+
+- Requires `asignua/filament-chat` ^1.11 (UUID / ULID keys, mute).
+- New: UUID / ULID user keys. The email digest, deleting one's own message, "You" in search hits and the typing names no longer assume integer keys; the test suite also runs with UUID users (`FILAMENT_CHAT_TEST_USER_KEY=uuid`, an extra CI job).
+- New: a conversation muted with chat's 🔕 never chimes (the sound reads `muted` from `filament-chat-incoming`) and is left out of the email digest. A mention still reaches the bell, as in the free chat.
+- Changed: the sound toggle in the conversation header is a speaker (🔈 / 🔇) instead of a bell, so it is not confused with muting the conversation; its English label is "Turn the sound off".
+- Workbench: runs the chat 1.11 migrations.
+
+## v1.6.1 - 2026-11-17
+
+- Support e-mail is now support@asign.tech (was support@asign.in.ua).
+
+## v1.6.0 - 2026-11-10
+
+- Requires Filament ^5.11.2; replaced deprecated Filament API calls: none needed in code (phpstan deprecation scan clean; constraint raised).
+- Laravel 13 deprecations: the workbench panel uses `PreventRequestForgery` (with a `VerifyCsrfToken` fallback for Laravel 12). Laravel 12 is still supported.
+
 ## v1.5.0 - 2026-11-01
 - Requires `asignua/filament-chat` ^1.8 (multi-tenancy).
 - New: multi-tenancy. Message search is limited to the current tenant's conversations (a test covers exactly that: the same people, the same word, two tenants, no leak), attachments are served only to people who still belong to the conversation's tenant, and the typing channel carries the tenant (`filament-chat.tenant.{tenant}.conversation.{ulid}`). Deleting a message tells the members on the tenant's channel. Without tenancy nothing changes.
