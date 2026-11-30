@@ -280,7 +280,7 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   browser plays it.
 - The built-in chime is Web Audio (no file); `sound.url` (or `->sound(url: '/sounds/ding.mp3')`) plays your file instead. Browsers
   let a page sound only after the first click or key press on it.
-- Everyone can mute it with the bell in the conversation header — remembered in that browser. `sound.enabled` / `->sound(false)`.
+- Everyone can turn it off with the speaker button in the conversation header — remembered in that browser. A conversation muted with chat's 🔕 (chat 1.11) never sounds. `sound.enabled` / `->sound(false)`.
 
 ### Email digest
 
@@ -290,7 +290,7 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 - `filament-chat-pro:send-digests` is scheduled by the package every `digest.every` minutes (5) — the host needs the scheduler, and
   a queue worker (the mail is queued).
 - Recipients: the chat's people (`FilamentChatPlugin::users()`), still in the conversation, with an address
-  (`routeNotificationForMail()` or `email`). `digest.preview` false keeps the message text out of the mail; `digest.timezone`
+  (`routeNotificationForMail()` or `email`), who has not muted the conversation (chat 1.11). `digest.preview` false keeps the message text out of the mail; `digest.timezone`
   — the zone of the times shown (`app.timezone` by default). Without the migration there is no digest.
 
 ## Realtime notes
