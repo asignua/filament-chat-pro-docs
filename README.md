@@ -185,7 +185,7 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | record types referenced in this panel without their discussion (per panel) | — | `->withoutRecordConversations([EventResource::class])` |
 | whose read status is hidden from whom | — | `->hideReadReceiptsUsing(fn ($reader, $viewer, $conversation) => …)` |
 | who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
-| send limits (messages per minute) | `limits.per_person` / `limits.per_conversation` | `->sendLimits(perPerson: 20, perConversation: 60)` |
+| send limits (per minute, per hour) | `limits.per_person` / `.per_conversation` / `.per_person_per_hour` / `.per_conversation_per_hour` | `->sendLimits(perPerson: 20, perPersonPerHour: fn ($user) => …)` |
 | delete conversations with no message for N days | `retention.days` / `retention.schedule` | `->retention(days: 730)` |
 | email digest, scheduled by the package | `digest.enabled` / `digest.schedule` | `->digest(schedule: false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
@@ -254,6 +254,17 @@ you left too).
 - Moderators: `->canDeleteUsing(fn ($user, $message): bool => …)`. It is asked for every message the menu shows, so keep it cheap;
   a closure "yes" still needs the person to be able to read the conversation.
 - `Gate::allows('delete', $message)` follows the same rule, for your own code.
+- Your own Gate can always say no, to the author and to moderators alike: a `Gate::before()` callback (or a policy of your own for
+  the message model) that answers `delete` on a message with `false` hides «Delete» and makes `delete()` throw — for messages that
+  must stay on record. A `true` grants nothing, so a blanket `Gate::before(fn ($user) => $user->isAdmin() ?: null)` does not let
+  admins delete everyone's messages; use `canDeleteUsing()` for that.
+
+  ```php
+  // Your own rule decides which messages stay on record — here: every message in a record conversation.
+  // It is asked for every message the menu shows, like canDeleteUsing(): keep it cheap.
+  Gate::before(fn ($user, string $ability, array $args) => $ability === 'delete' && ($args[0] ?? null) instanceof Message
+      && $args[0]->conversation->isRecord() ? false : null);
+  ```
 - Every deletion fires `Events\MessageDeleted` after the commit: `$message` (soft-deleted), `$deleter`, `$byAuthor` (false — a
   moderator) and `$body`, the text before it was erased. With the free chat's `MessageEdited` (`$editor`, `$previousBody`)
   that is every moderation action, for your audit log.
@@ -262,8 +273,16 @@ you left too).
 ### Send limits
 
 `limits.per_person` and `limits.per_conversation` (`->sendLimits(perPerson: 20, perConversation: 60)`) cap the messages the
-window accepts per minute — from one person across all conversations, and into one conversation from everyone. Past a limit the
-composer keeps the text and says when to try again. Both are off (null) by default. Messages you send from code
+window accepts per minute — from one person across all conversations, and into one conversation from everyone;
+`limits.per_person_per_hour` and `limits.per_conversation_per_hour` (`perPersonPerHour:`, `perConversationPerHour:`) do the same
+per hour, on top. A person's two limits may also be decided per person, with a closure asked for each message:
+
+```php
+->sendLimits(perPerson: 20, perPersonPerHour: fn (User $user): ?int => $user->isOrganisation() ? 20 : null)
+```
+
+Past a limit the composer keeps the text and says when to try again (in seconds, or in minutes for a longer wait). All are off
+(null) by default. Messages you send from code
 (`ChatService::send()`) are not counted, so a system account is never held back. The counters live in Laravel's rate limiter
 (the cache).
 

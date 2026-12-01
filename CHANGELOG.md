@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.12.0 - 2026-12-01
+
+- Fix: the host's Gate can refuse a deletion. A `Gate::before()` callback, or a policy of your own for the message model, that answers `delete` on a message with `false` (or a denied Response) now hides «Delete» and makes `MessageDeletionService::delete()` throw, for the author and for moderators alike. Before, only `Gate::allows('delete', $message)` said no; the menu and the service went on. A `true` grants nothing (use `canDeleteUsing()`).
+- New: hourly send limits, `limits.per_person_per_hour` / `limits.per_conversation_per_hour` (`->sendLimits(perPersonPerHour:, perConversationPerHour:)`), on top of the per-minute ones.
+- New: a person's limits (`perPerson`, `perPersonPerHour`) may be a closure, asked with the author for each message: `fn (User $user): ?int` — e.g. a tighter limit for organisation accounts only.
+- New: past a long wait the composer says it in minutes (new string `error_send_limit_minutes` in all 47 languages).
+- Upgrading: Composer bump only. If your Gate already denies `delete` for some messages, those can no longer be deleted from the chat either. Thanks to Twinded for the report.
+
 ## v1.11.0 - 2026-12-01
 
 - New: retention. `retention.days` / `->retention(days:)` deletes conversations with no message for that many days, for good: messages, reactions, files, participants and the bells that link to them. Off by default; `filament-chat-pro:prune-conversations` (`--dry-run`, `--days=`) is scheduled daily at 03:30 while a period is set, unless `retention.schedule` is false.
