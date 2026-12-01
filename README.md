@@ -13,7 +13,8 @@
 The paid add-on for [Filament Chat](https://github.com/asignua/filament-chat), the team chat for Filament 5 panels. It turns the
 chat into a place where work happens: **send files** (drag & drop, the paperclip, **paste a screenshot** straight from the
 clipboard), look at pictures in a **lightbox**, **delete your own messages**, see **«Olga is typing…»** and **search every
-message** you have ever been part of.
+message** you have ever been part of. It runs the chat on **several panels** and gives every record a **discussion** of its
+own that everyone who may see the record can read.
 
 It is built on the free chat's extension seams — a window subclass, render hooks and a few protected methods — not on a fork, so
 the free package keeps updating on its own. Dark mode, RTL locales supported, 47 languages, and every feature is a switch.
@@ -29,6 +30,8 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Presence: green "online" dot and "last seen", real time or polling | ✓ | ✓ |
 | Multi-tenancy: separate chats per Filament tenant (or your own tenancy) | ✓ | ✓ |
 | RTL, dark mode, 47 languages | ✓ | ✓ |
+| Several chat panels (each with its own people, references and tenancy), shared or per-panel conversations | one panel | ✓ |
+| Record conversations: one discussion per record for everyone who may see it, from a button on the record page | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -79,7 +82,7 @@ access to the private Composer repository. See [LICENSE.md](https://github.com/a
 - PHP 8.3+
 - Laravel 12 or 13
 - Filament 5
-- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.8` (installed with it as a dependency)
+- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.12` (installed with it as a dependency)
 - Real-time chat over Reverb or Pusher for the typing indicator (everything else works with polling)
 
 ## Installation
@@ -134,8 +137,7 @@ access to the private Composer repository. See [LICENSE.md](https://github.com/a
    (the same table, plus soft deletes and attachments). Without `FilamentChatPlugin` on the same panel the panel refuses to boot
    with a message saying so.
 
-   **Register the chat on one panel only** (the same for Chat Pro): notification links, the private channels and the attachment route assume
-   a single chat panel. The download route finds the signed-in person by trying the guard of every panel that carries the chat plugin.
+   **Several panels:** register both plugins on **every** panel that has the chat — see [Several panels](#several-panels).
 
    If your project **published** the free chat's `pages/chat.blade.php` or `chat-window` view: the published page keeps mounting the stock
    window (it ignores `ui.window_component`) and a published `chat-window` view has none of the hook places — re-publish or merge them, or
@@ -171,6 +173,9 @@ comes from the config. Closures (`canDeleteUsing`) live on the plugin only, so t
 | who else may delete | — | `->canDeleteUsing(fn ($user, $message) => …)` |
 | typing indicator | `typing.enabled` / `.throttle` / `.expire` | `->typing(false)` |
 | search | `search.enabled` / `.min_length` / `.limit` | `->search(false)` |
+| conversations of several panels | `panels.scope` (`shared` / `panel`) | `->panelScope('panel')` |
+| record conversation after losing access to the record | `record_conversations.lost_access` (`hide` / `read_only`) | `->lostAccess('read_only')` |
+| «Discuss in chat» opens the record conversation | `record_conversations.replace_discuss_action` | `->replaceDiscussAction(false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
 
@@ -244,7 +249,9 @@ you left too).
 While someone types, the others see «Olga is typing…», «Olga and Ivan are typing…» or «3 people are typing…» above the input; it
 disappears after `typing.expire` seconds (6) without a new signal or when a message arrives. The signal is a client **whisper** over
 the private channel `filament-chat.conversation.{conversationUlid}`, at most one per `typing.throttle` seconds (3), authorised for the
-conversation's **current** members only. The whisper carries just a member key and the names come from the server-rendered page, so a
+conversation's **current** members only — and, since 1.8, only while they also fit the conversation's panel (among its people,
+`canAccessPanel()`) and may `view` the conversation; in a record conversation for whoever may write in it, member or not (a
+read-only participant may not). A record conversation's reader typing before their first message is named too. The whisper carries just a member key and the names come from the server-rendered page, so a
 whisper cannot inject text. It is **not authenticated beyond membership**: Pusher/Reverb client events do not carry a verified sender, so
 any member can whisper on behalf of another member's key — fine for a «typing» hint, never a basis for any decision. It leaves the channel
 when you switch conversation.
@@ -261,7 +268,10 @@ nothing — there is no channel to whisper on.
   and re-renders never search again. A plain case-insensitive `LOWER(body) LIKE` on the text (`%`, `_` in what you type are literal);
   SQLite's `LOWER` only folds ASCII, so on SQLite non-Latin text is matched case-sensitively (MySQL, MariaDB and PostgreSQL are fine), at least `search.min_length` characters (2),
   at most `search.limit` hits (30), newest first. Deleted messages are skipped; in a group you left you find only what was written
-  before you left. Queries live in `MessageSearchRepository`. For millions of messages bring your own engine.
+  before you left. Search covers the conversations you take part in: a record conversation gives hits only if you have taken
+  part in it and only while you may read it (its hits name the record) — a reader who never wrote opens it from the record page, search does not
+  find it for them. With `panels.scope = panel`, searching inside a chat panel covers that panel's conversations and those without
+  a panel (from before). Queries live in `MessageSearchRepository`. For millions of messages bring your own engine.
 
 ### Multi-tenancy
 
@@ -280,7 +290,7 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   browser plays it.
 - The built-in chime is Web Audio (no file); `sound.url` (or `->sound(url: '/sounds/ding.mp3')`) plays your file instead. Browsers
   let a page sound only after the first click or key press on it.
-- Everyone can turn it off with the speaker button in the conversation header — remembered in that browser. A conversation muted with chat's 🔕 (chat 1.11) never sounds. `sound.enabled` / `->sound(false)`.
+- Everyone can turn it off with the speaker button in the conversation header — remembered in that browser. A conversation muted with chat's 🔕 (chat 1.11) never sounds, nor one that does not notify you (a record conversation you only read, `read_only`). `sound.enabled` / `->sound(false)`.
 
 ### Email digest
 
@@ -289,9 +299,120 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   the same messages (`conversation_participants.digest_message_id`); new messages later make a new mail.
 - `filament-chat-pro:send-digests` is scheduled by the package every `digest.every` minutes (5) — the host needs the scheduler, and
   a queue worker (the mail is queued).
-- Recipients: the chat's people (`FilamentChatPlugin::users()`), still in the conversation, with an address
-  (`routeNotificationForMail()` or `email`), who has not muted the conversation (chat 1.11). `digest.preview` false keeps the message text out of the mail; `digest.timezone`
+- Recipients: people still in the conversation, with an address (`routeNotificationForMail()` or `email`), who have not muted the
+  conversation (chat 1.11) and who may use it **in its panel**: among that panel's people (its `FilamentChatPlugin::users()`), allowed
+  into it (`canAccessPanel()`) and allowed to `view` the conversation — your `Gate::before()` / `after()` callbacks are honoured. In a
+  record conversation only those it rings (a read-only participant gets no mail). The links open the panel the recipient may chat in.
+  `digest.preview` false keeps the message text out of the mail; `digest.timezone`
   — the zone of the times shown (`app.timezone` by default). Without the migration there is no digest.
+- A person refused at a run has those messages marked as seen for the digest: one who regains access later is not mailed about the
+  period they were refused (they find the messages in the chat).
+
+### Several panels
+
+The free chat runs on one panel; with Chat Pro every panel can have it — an `/admin` for staff and a `/volunteer` for volunteers,
+each with its own people, references, colour, slug and tenancy, set on its own `FilamentChatPlugin`:
+
+```php
+// AdminPanelProvider
+$panel
+    ->plugin(FilamentChatPlugin::make()->users(fn (Builder $query) => $query->where('is_staff', true)))
+    ->plugin(ChatProPlugin::make());
+
+// VolunteerPanelProvider
+$panel
+    ->plugin(FilamentChatPlugin::make()->users(fn (Builder $query) => $query->where('is_volunteer', true))->slug('talk'))
+    ->plugin(ChatProPlugin::make());
+```
+
+- **Register `ChatProPlugin` on every chat panel.** Chat Pro swaps the chat window and the message model for the whole app, so a
+  panel with the chat but without Chat Pro would get half of it. A request to any Chat Pro panel — and to the mis-set panel
+  itself — then throws a `RuntimeException` naming the panel; in the console (`migrate`, `queue:work`, `package:discover`,
+  deploys) the same problem is only logged as a warning, so deploys keep working. A panel without the chat is not concerned.
+- **Pro settings are installation-wide** (`config/filament-chat-pro.php`, the `ChatProPlugin` setters): attachments, deleting,
+  typing, search, sound, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
+  set the same setting, the panel registered last wins; `canDeleteUsing()` too — the last panel that sets it wins, and a panel that
+  does not set it keeps what an earlier one set. Set them once, or identically on each panel.
+- **Which conversations a panel sees: `panels.scope`** (`->panelScope()`):
+  - `shared` (default) — every chat panel sees every conversation, as with one panel; a person in two panels has the same
+    conversations in both. The panels must then separate conversations **the same way**: the same tenancy setup (no tenancy on any,
+    or the same Filament tenant model on all, or a tenant resolver on all — two custom `->resolveTenantUsing()` resolvers count as
+    the same setup, so make sure they return the same tenants). A mismatch throws at request time (logged in the console), with a
+    message naming the two panels; make them equal or use the `panel` scope.
+  - `panel` — each panel sees the conversations started in it, and those from before (no panel stamped) in every panel. Needs the
+    free chat's optional `add_panel_to_filament_chat_conversations` migration (nullable `panel_id`); until it runs every panel sees
+    every conversation (a warning is logged in the console). Switching from `shared` to `panel` keeps what exists: the same two
+    people keep their direct conversation and a record keeps its discussion in every panel (no second one is started per panel;
+    where both exist, the one from before wins). To hand existing conversations to a panel:
+    `UPDATE chat_conversations SET panel_id = 'admin' WHERE panel_id IS NULL` — the other panels then start their own conversation
+    for the same pair or record.
+- **Which panel a link opens** (bells, the digest, the record page link): the current panel when the person may chat in it and can
+  access it; otherwise the first panel of the free chat's `panels.home` they fit (`config/filament-chat.php`:
+  `'panels' => ['home' => ['admin', 'volunteer']]`; unlisted panels follow in registration order). In the `panel` scope a conversation
+  stamped with a panel always opens there. The digest, which runs with no current panel, links into the recipient's panel.
+- **Downloads, typing, the digest and search are judged in the conversation's panel**: the person must be among that panel's people,
+  allowed into it (`canAccessPanel()`) and allowed to `view` the conversation there; the panel's guard is used (a panel on
+  `->authGuard('volunteer')` works). In the `shared` scope that is the panel the conversation opens in for that person (see the
+  links above); in the `panel` scope the conversation's own panel. With the `panel` scope search inside a chat panel covers that
+  panel's conversations and those without a panel.
+
+A host with one chat panel needs nothing of this.
+
+### Record conversations
+
+Every record of a [referenceable type](https://github.com/asignua/filament-chat#record-references) gets a **discussion**: one
+conversation per record (and tenant, and panel in the `panel` scope), open to everyone who may see the record — no group to keep up
+to date. Needs the free chat's `add_subject_to_filament_chat_conversations` migration: record conversations start working once it has
+run. Until then `RecordConversationAction` is hidden and «Discuss in chat» stays the free action (its form), whatever the switch says.
+On PostgreSQL mind that `subject_id` is a string column: a relation of your own from a record to its discussion
+(`morphOne(Conversation::class, 'subject')`, `whereHasMorph()`) compares it with an integer or UUID key and needs a cast there; the
+package itself never queries that way.
+
+Put the button on the record page:
+
+```php
+use Asignua\FilamentChatPro\Actions\RecordConversationAction;
+
+protected function getHeaderActions(): array
+{
+    return [RecordConversationAction::make()];
+}
+```
+
+«Discussion» opens the record's conversation in the dock (on the Chat page when the dock is off); its badge is your unread count as a
+participant. `RecordConversationAction::applyTo($action)` gives an action of your own the same behaviour.
+
+- **The first message creates it.** Until then the window shows the record's draft (its address on the Chat page is a signed token,
+  so a reload or Back/Forward comes back to it); nothing is stored when nobody writes. Two people writing the first message at once
+  end up in the same conversation.
+- **Who reads it:** anyone who may see the record in the panel they open the conversation in — among that panel's people
+  (`->users()`), allowed into it (`canAccessPanel()`), of the conversation's tenant, the record's type registered in that panel's
+  `->references()` and its `canView()` (the resource's policy, or `visibleUsing()`) true for them. They open and read it from the record
+  without joining; it enters their chat list once they take part, and leaves it when they leave — reading on like anyone who may
+  see the record (the whole history, its files, search), and joining again by writing or reacting.
+- **Who takes part:** whoever writes (or reacts) joins (and gets bells and the digest from then on); a mentioned person joins with the message.
+  "@" offers only people who may see the record (looked up as you type), so a mention never pulls in someone who may not read it. A
+  participant who left is not brought back by a mention; they rejoin by writing.
+- **Lost access** (`record_conversations.lost_access`, `->lostAccess()`) — what a participant keeps who may no longer see the
+  record: its `canView()` turned false, the record is gone, they dropped out of the panel's people (`->users()`), lost
+  `canAccessPanel()`, left the conversation's tenant, or the record's type is not registered in the panel they open it in:
+
+  | | `hide` (default) | `read_only` |
+  |---|---|---|
+  | in the list, unread counters | no | yes (current participants; not one who left) |
+  | open and read the history, download its files, search it | no | yes |
+  | write, react, type, be mentioned | no | no (the composer is closed) |
+  | bell, toast, sound, digest | no | no |
+  | link to the record in the header | no | no |
+
+  Someone who never took part and loses access simply cannot open it any more.
+- **In the window:** the header links to the record's page while you may open it; an empty discussion invites the first message
+  ("everyone who can see this record can read it"); search hits name the record; a reader typing before joining is named in
+  «… is typing».
+- **«Discuss in chat»** (the free `DiscussInChatAction`) opens the record conversation instead of its "write to whom" form while
+  `record_conversations.replace_discuss_action` is on (default; `->replaceDiscussAction(false)` keeps the free action) and the
+  `add_subject…` migration has run. Both are read whenever the action is made. Your own chained calls on `DiscussInChatAction::make()` (`->label()`, `->icon()`, `->visible()` …)
+  are applied after the switch and win over it.
 
 ## Realtime notes
 
@@ -308,7 +429,7 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 ## Security
 
 - **Private disk, no direct links.** Attachments are never reachable through a public URL. They are served by
-  `GET /filament-chat-pro/attachments/{ulid}` after checking that the signed-in person (from the **chat panel's guard**) can see the
+  `GET /filament-chat-pro/attachments/{ulid}` after checking that the signed-in person (found through the guard of every chat panel) can see the
   conversation — admins included: a conversation is its members'. Someone who left a group keeps the history but gets no file sent
   after leaving. A guest is redirected to the panel login (403 when the panel has none); an unknown id or a missing file is 404.
 - **Only raster pictures (JPEG, PNG, GIF, WebP, AVIF) are shown inline.** SVG, HTML and every document are always sent as
@@ -316,8 +437,9 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   uploaded file can never run in your origin. Add `svg` to the allow-list if you must — it will still only ever download.
 - The file name goes through `filename*` (RFC 5987) with an ASCII fallback; the stored name is the ulid, never the client's, and its extension comes from the sniffed content type (the client's only if it is plain and not `php`, `html`, `svg`, `js` and the like; otherwise `.bin`).
 - Content types are sniffed server-side; both the extension and the type must be on the allow-list.
-- Who may download: a member of the conversation who is still in the chat's `->users()` set and allowed into the panel
-  (`canAccessPanel`). A deactivated or excluded person gets 403.
+- Who may download: someone who may `view` the conversation **in its panel** — among that panel's `->users()`, allowed into it
+  (`canAccessPanel()`), of the conversation's tenant (in a record conversation: whoever may read it). A person who fits no chat panel
+  at all (deactivated, excluded) gets 403 for every id, so the route never tells them whether a file exists.
 - Sniffing reads the first 8 KB from the temporary file's stream (also on a remote temp disk) with libmagic. Formats whose type is
   decided deeper into the file read as a generic type (an Office file as `application/zip`) — the default list includes those.
 - Names, snippets and file names are escaped everywhere; a search hit is built piece by piece with only `<mark>` as markup.
@@ -354,9 +476,29 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 - The download route is registered when routes load: set `routes.prefix` / `routes.middleware` in the config, not in the plugin.
 - The `uploads` property of the window is writable from the browser like any Livewire property; anything that is not a signed
   temporary upload is ignored.
+- **Two «Discussion» buttons.** With `replace_discuss_action` on, a page that has both `DiscussInChatAction::make()` and
+  `RecordConversationAction::make()` shows two buttons doing the same thing — keep one, or turn the switch off.
+- **Settings are not per panel.** Different `ChatProPlugin` settings on two panels do not give two behaviours: the panel registered last
+  wins for the whole installation (see [Several panels](#several-panels)).
 
 ## Upgrading notes
 
+- **1.8** needs `asignua/filament-chat` `^1.12`. A host with one chat panel needs nothing besides the Composer bump
+  (`composer require asignua/filament-chat-pro:^1.8 asignua/filament-chat:^1.12`): without the new migrations the chat works as
+  before (apart from the access checks below), «Discuss in chat» and its form included. Record conversations (and the `replace_discuss_action` switch) start working once the free chat's
+  `add_subject_to_filament_chat_conversations` migration has run. Publish the two new optional migrations and migrate:
+
+  ```bash
+  php artisan vendor:publish --tag=filament-chat-migrations   # the migrations you already have are kept
+  php artisan migrate
+  ```
+
+  `add_subject_to_filament_chat_conversations` is required for record conversations, `add_panel_to_filament_chat_conversations`
+  for `panels.scope = panel`. Then register `ChatProPlugin` on every chat panel. Behaviour changes to check: the typing channel now
+  also needs `canAccessPanel()` and the `view` ability in the conversation's panel (stricter than 1.7); digest recipients are judged
+  the same way, and a refused person's messages are marked as seen for the digest; once the subject migration has run, with
+  `replace_discuss_action` on (default), «Discuss in chat» opens the record conversation. Free 1.12 locks `ChatWindow::$conversation` — a `ProChatWindow` subclass opens a
+  conversation with `open()` (see the free chat's "Upgrading to 1.12").
 - Chat Pro 1.x needs `asignua/filament-chat` `^1.3` (the extension seams), 1.2 needs `^1.5` (the incoming event). Upgrade the free chat first.
 - 1.2 adds a migration, `add_digest_to_filament_chat_participants` (the digest pointer): `php artisan filament-chat-pro:install`
   publishes the missing ones, then `php artisan migrate`. The free chat 1.5 brings its own (`last_read_at`).
@@ -381,7 +523,9 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Support\TypingChannel`, and the route
+`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Support\TypingChannel`,
+`Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
+`findOrCreate($record, $author)`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route
 `filament-chat-pro.attachment`.
 
 ## Translations
@@ -416,6 +560,9 @@ vendor/bin/testbench workbench:build
 vendor/bin/testbench db:seed --class='Workbench\Database\Seeders\DatabaseSeeder'
 vendor/bin/testbench serve --host=0.0.0.0 --port=8000     # /admin — alice@example.com, bob@, carol@ / password
 ```
+
+A second chat panel, `/volunteer` (chat at `/volunteer/talk`), has the volunteers `ann@example.com` and `ivy@example.com` (inactive,
+so she chats in `/volunteer` only); a note's view page has «Discuss in chat», which opens the note's discussion.
 
 Chat runs on polling there (`FILAMENT_CHAT_REALTIME=false` in `testbench.yaml`); point it at a Reverb to see the typing indicator.
 
