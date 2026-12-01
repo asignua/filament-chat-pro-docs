@@ -34,6 +34,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Record conversations: one discussion per record for everyone who may see it, from a button on the record page; read-only for whom you choose, or not opened in a panel | | ✓ |
 | Hide read receipts from some people (who sees that whom has read) | | ✓ |
 | Moderation: ring moderators about record discussions, send limits, audit events for deletions | | ✓ |
+| Retention, record discussions following merged or deleted records, a person's data export | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -185,6 +186,7 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | whose read status is hidden from whom | — | `->hideReadReceiptsUsing(fn ($reader, $viewer, $conversation) => …)` |
 | who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
 | send limits (messages per minute) | `limits.per_person` / `limits.per_conversation` | `->sendLimits(perPerson: 20, perConversation: 60)` |
+| delete conversations with no message for N days | `retention.days` / `retention.schedule` | `->retention(days: 730)` |
 | email digest, scheduled by the package | `digest.enabled` / `digest.schedule` | `->digest(schedule: false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
@@ -330,6 +332,19 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 - A person refused at a run has those messages marked as seen for the digest: one who regains access later is not mailed about the
   period they were refused (they find the messages in the chat).
 
+### Retention and personal data
+
+- **Retention:** `retention.days` (`->retention(days: 730)`) deletes conversations with no message for that many days (one
+  never written in counts from its creation) for good — messages, reactions, files, participants and the bells that link to
+  them. Off (null) by default. The package schedules `filament-chat-pro:prune-conversations` daily at 03:30; `retention.schedule`
+  false (`->retention(730, schedule: false)`) leaves it to you. `--dry-run` lists what would go, `--days=` overrides the period.
+  Every tenant and panel is pruned. Each deletion fires `Events\ConversationDeleted` (`$conversation`, `$reason`).
+- **Export for a right of access request:** `php artisan filament-chat-pro:export-messages {user key} --path=export.json`, or
+  `app(MessageExport::class)->forUser($user)` for an array. It holds the conversations the person is or was in (type, group
+  title, record, joined / left / last read / muted), every message they wrote (text as stored, record reference, mentions,
+  sent / edited / deleted times, the names, types and sizes of their files — not the files) and their reactions. Messages of
+  other people are not included.
+
 ### Hidden read receipts
 
 The free chat shows ✓ sent and ✓✓ read on your own messages. `->hideReadReceiptsUsing()` hides some readers' read status from
@@ -468,6 +483,17 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
   Of those, people who may see the record (in the panel they open it in) get the bell for that message; the author and the
   participants never (they have their own rule: the first unread message, mentions). They do not join until they write.
   Asked once per message sent, after it is stored.
+- **Records merged, replaced or deleted:** `app(RecordConversations::class)`
+  - `->move($from, $to)` — the conversation becomes `$to`'s (when `$to` has one already, the two are merged);
+  - `->merge($from, $into)` — `$from`'s messages (with their reactions and files), participants and bells go into `$into`'s
+    conversation, and `$from`'s is deleted. A person in both keeps one row: in if they are in either, read up to the lower
+    pointer — nothing unread is lost, some merged-in messages may show as unread. Without a conversation of `$into`, `$from`'s
+    simply becomes its own;
+  - `->delete($record)` — the conversation goes for good, files included (`Events\ConversationDeleted`, reason `record`).
+
+  Call them where `find()` would find the conversations: in the panel and tenant they belong to (a queued job: inside
+  `ChatManager::withPanel()` and your tenant). Hook them to your model events, e.g. `static::deleted(fn (Event $e) =>
+  app(RecordConversations::class)->delete($e))`.
 - **Referenced, but not discussed, in a panel:** `->withoutRecordConversations([...])` on a panel's `ChatProPlugin` (type keys,
   resource or model classes) — records of those types are still attached and shown as cards there, but nobody who opens the
   conversation in that panel opens, lists, mentions it or is notified about it, and «Discussion» / «Discuss in chat» are not
@@ -594,9 +620,10 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Support\TypingChannel`,
+`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
+`Services\ConversationDeletionService`, `Support\TypingChannel`,
 `Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
-`findOrCreate($record, $author)`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route
+`findOrCreate($record, $author)`, `move()`, `merge()`, `delete()`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route
 `filament-chat-pro.attachment`.
 
 ## Translations

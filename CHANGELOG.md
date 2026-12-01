@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.11.0 - 2026-12-01
+
+- New: retention. `retention.days` / `->retention(days:)` deletes conversations with no message for that many days, for good: messages, reactions, files, participants and the bells that link to them. Off by default; `filament-chat-pro:prune-conversations` (`--dry-run`, `--days=`) is scheduled daily at 03:30 while a period is set, unless `retention.schedule` is false.
+- New: `RecordConversations::move($from, $to)`, `merge($from, $into)` and `delete($record)` — a record's conversation follows merged, replaced and deleted records. A merge moves the messages, files, participants (one row per person; nothing unread is lost) and bells, then deletes the merged conversation.
+- New: `filament-chat-pro:export-messages {user} [--path=]` and `Services\MessageExport::forUser()` — what the chat holds about one person (conversations, own messages including deleted ones, file names and sizes, reactions) as JSON, for a right of access request.
+- New: the `ConversationDeleted` event (`$conversation`, `$reason`: `retention`, `record`, `merged`) and `Services\ConversationDeletionService`.
+- Upgrading: Composer bump only; nothing is deleted until you set a retention period. Thanks to Twinded for the ideas.
+
 ## v1.10.0 - 2026-12-01
 
 - Requires `asignua/filament-chat` ^1.14 (the also-notify seam, `MessageEdited`).
