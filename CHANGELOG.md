@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.9.1 - 2026-12-01
+
+- Fixed: the cap on naming unknown typers (`ProChatWindow::typerName()`) counted per conversation and started anew whenever another one was opened, so switching conversations lifted it. It is now per window: at most 50 people (was 20 per conversation), and asking about the same person in the same conversation again is not counted twice.
+- With `asignua/filament-chat` 1.13.1: two first messages into a record conversation at once ring both senders, and taking a reaction back no longer brings back someone who left. Run `composer update` to get both.
+
 ## v1.9.0 - 2026-12-01
 
 - Requires `asignua/filament-chat` ^1.13 (the read-receipts seam).
