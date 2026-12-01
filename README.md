@@ -33,6 +33,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Several chat panels (each with its own people, references and tenancy), shared or per-panel conversations | one panel | ✓ |
 | Record conversations: one discussion per record for everyone who may see it, from a button on the record page; read-only for whom you choose, or not opened in a panel | | ✓ |
 | Hide read receipts from some people (who sees that whom has read) | | ✓ |
+| Moderation: ring moderators about record discussions, send limits, audit events for deletions | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -161,7 +162,8 @@ $panel
 ```
 
 Every setter writes the matching key of `config/filament-chat-pro.php` (publish it with the installer); what the plugin does not set
-comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversationsUsing`, `hideReadReceiptsUsing`) and
+comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversationsUsing`, `hideReadReceiptsUsing`,
+`alsoNotifyInRecordConversationsUsing`) and
 `withoutRecordConversations()` live on the plugin only, so the config stays cacheable.
 
 | Feature | Config | Plugin |
@@ -181,6 +183,9 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | who of those who may see a record may write in its discussion | — | `->canWriteInRecordConversationsUsing(fn ($record, $user) => …)` |
 | record types referenced in this panel without their discussion (per panel) | — | `->withoutRecordConversations([EventResource::class])` |
 | whose read status is hidden from whom | — | `->hideReadReceiptsUsing(fn ($reader, $viewer, $conversation) => …)` |
+| who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
+| send limits (messages per minute) | `limits.per_person` / `limits.per_conversation` | `->sendLimits(perPerson: 20, perConversation: 60)` |
+| email digest, scheduled by the package | `digest.enabled` / `digest.schedule` | `->digest(schedule: false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
 
@@ -247,7 +252,18 @@ you left too).
 - Moderators: `->canDeleteUsing(fn ($user, $message): bool => …)`. It is asked for every message the menu shows, so keep it cheap;
   a closure "yes" still needs the person to be able to read the conversation.
 - `Gate::allows('delete', $message)` follows the same rule, for your own code.
+- Every deletion fires `Events\MessageDeleted` after the commit: `$message` (soft-deleted), `$deleter`, `$byAuthor` (false — a
+  moderator) and `$body`, the text before it was erased. With the free chat's `MessageEdited` (`$editor`, `$previousBody`)
+  that is every moderation action, for your audit log.
 - Editing stays the free chat's rule.
+
+### Send limits
+
+`limits.per_person` and `limits.per_conversation` (`->sendLimits(perPerson: 20, perConversation: 60)`) cap the messages the
+window accepts per minute — from one person across all conversations, and into one conversation from everyone. Past a limit the
+composer keeps the text and says when to try again. Both are off (null) by default. Messages you send from code
+(`ChatService::send()`) are not counted, so a system account is never held back. The counters live in Laravel's rate limiter
+(the cache).
 
 ### Typing indicator
 
@@ -303,7 +319,8 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   conversation — its title, how many wait, the latest `digest.messages_per_conversation` (3) messages and a link. Never twice about
   the same messages (`conversation_participants.digest_message_id`); new messages later make a new mail.
 - `filament-chat-pro:send-digests` is scheduled by the package every `digest.every` minutes (5) — the host needs the scheduler, and
-  a queue worker (the mail is queued).
+  a queue worker (the mail is queued). To schedule it yourself (around deploys, quiet hours), set `digest.schedule` to false
+  (`->digest(schedule: false)`) and run the command at any cadence you like: each run mails only what is due, never twice.
 - Recipients: people still in the conversation, with an address (`routeNotificationForMail()` or `email`), who have not muted the
   conversation (chat 1.11) and who may use it **in its panel**: among that panel's people (its `FilamentChatPlugin::users()`), allowed
   into it (`canAccessPanel()`) and allowed to `view` the conversation — your `Gate::before()` / `after()` callbacks are honoured. In a
@@ -437,6 +454,20 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
   ChatProPlugin::make()
       ->canWriteInRecordConversationsUsing(fn (Model $record, User $user): bool => $user->isStaff() || $user->is_system)
   ```
+- **Who else is rung:** `->alsoNotifyInRecordConversationsUsing(fn (Model $record, Message $message, Collection $participants): iterable => …)`
+  returns people beyond the participants to ring about a message — your moderators while none of them is in yet:
+
+  ```php
+  ChatProPlugin::make()->alsoNotifyInRecordConversationsUsing(
+      fn (Model $record, Message $message, Collection $participants): iterable => $participants->contains(fn (User $u): bool => $u->isModerator())
+          ? []
+          : User::query()->where('is_moderator', true)->get(),
+  )
+  ```
+
+  Of those, people who may see the record (in the panel they open it in) get the bell for that message; the author and the
+  participants never (they have their own rule: the first unread message, mentions). They do not join until they write.
+  Asked once per message sent, after it is stored.
 - **Referenced, but not discussed, in a panel:** `->withoutRecordConversations([...])` on a panel's `ChatProPlugin` (type keys,
   resource or model classes) — records of those types are still attached and shown as cards there, but nobody who opens the
   conversation in that panel opens, lists, mentions it or is notified about it, and «Discussion» / «Discuss in chat» are not
@@ -563,7 +594,7 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Support\TypingChannel`,
+`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Support\TypingChannel`,
 `Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
 `findOrCreate($record, $author)`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route
 `filament-chat-pro.attachment`.

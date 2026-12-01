@@ -2,6 +2,15 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.10.0 - 2026-12-01
+
+- Requires `asignua/filament-chat` ^1.14 (the also-notify seam, `MessageEdited`).
+- New: `->alsoNotifyInRecordConversationsUsing(fn (Model $record, Message $message, Collection $participants): iterable)` — people beyond the participants to ring about a message in a record conversation (moderators while none of them is in yet). Of those, people who may see the record get the bell for that message, without joining; never the author or a participant. Installation-wide.
+- New: send limits, messages per minute: `limits.per_person` (one person, across conversations) and `limits.per_conversation` (one conversation, everyone); `->sendLimits(perPerson:, perConversation:)`. Off by default. Past a limit the composer keeps the text and says when to try again (new string `error_send_limit` in all 47 languages). Messages sent from code are not counted.
+- New: `digest.schedule` / `->digest(schedule: false)` — the package does not put `filament-chat-pro:send-digests` on the scheduler; you run it yourself. `->digest()` also switches the digest (`digest.enabled`).
+- New: the `MessageDeleted` event (`$message`, `$deleter`, `$byAuthor`, `$body`) after every deletion — with the free chat's `MessageEdited`, every moderation action can go to an audit log.
+- Upgrading: Composer bump only; nothing changes until you set a rule or a limit. Thanks to Twinded for the ideas.
+
 ## v1.9.1 - 2026-12-01
 
 - Fixed: the cap on naming unknown typers (`ProChatWindow::typerName()`) counted per conversation and started anew whenever another one was opened, so switching conversations lifted it. It is now per window: at most 50 people (was 20 per conversation), and asking about the same person in the same conversation again is not counted twice.
