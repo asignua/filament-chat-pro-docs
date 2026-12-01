@@ -31,7 +31,8 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Multi-tenancy: separate chats per Filament tenant (or your own tenancy) | ✓ | ✓ |
 | RTL, dark mode, 47 languages | ✓ | ✓ |
 | Several chat panels (each with its own people, references and tenancy), shared or per-panel conversations | one panel | ✓ |
-| Record conversations: one discussion per record for everyone who may see it, from a button on the record page | | ✓ |
+| Record conversations: one discussion per record for everyone who may see it, from a button on the record page; read-only for whom you choose, or not opened in a panel | | ✓ |
+| Hide read receipts from some people (who sees that whom has read) | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -160,7 +161,8 @@ $panel
 ```
 
 Every setter writes the matching key of `config/filament-chat-pro.php` (publish it with the installer); what the plugin does not set
-comes from the config. Closures (`canDeleteUsing`) live on the plugin only, so the config stays cacheable.
+comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversationsUsing`, `hideReadReceiptsUsing`) and
+`withoutRecordConversations()` live on the plugin only, so the config stays cacheable.
 
 | Feature | Config | Plugin |
 |---|---|---|
@@ -176,6 +178,9 @@ comes from the config. Closures (`canDeleteUsing`) live on the plugin only, so t
 | conversations of several panels | `panels.scope` (`shared` / `panel`) | `->panelScope('panel')` |
 | record conversation after losing access to the record | `record_conversations.lost_access` (`hide` / `read_only`) | `->lostAccess('read_only')` |
 | «Discuss in chat» opens the record conversation | `record_conversations.replace_discuss_action` | `->replaceDiscussAction(false)` |
+| who of those who may see a record may write in its discussion | — | `->canWriteInRecordConversationsUsing(fn ($record, $user) => …)` |
+| record types referenced in this panel without their discussion (per panel) | — | `->withoutRecordConversations([EventResource::class])` |
+| whose read status is hidden from whom | — | `->hideReadReceiptsUsing(fn ($reader, $viewer, $conversation) => …)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
 
@@ -308,6 +313,21 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 - A person refused at a run has those messages marked as seen for the digest: one who regains access later is not mailed about the
   period they were refused (they find the messages in the chat).
 
+### Hidden read receipts
+
+The free chat shows ✓ sent and ✓✓ read on your own messages. `->hideReadReceiptsUsing()` hides some readers' read status from
+some people — volunteers who would rather not show "read" to the organisations they answer:
+
+```php
+ChatProPlugin::make()
+    ->hideReadReceiptsUsing(fn (User $reader, User $viewer, Conversation $conversation): bool => $reader->is_volunteer && !$viewer->is_volunteer)
+```
+
+`true` keeps `$viewer` from seeing that `$reader` read their messages: no ✓✓, no name in the "not read by" hint, no live update of
+the ticks. A hidden reader is not counted: in a group the others decide "read by all", in a direct conversation the message stays
+"sent". It applies to every conversation type and is asked per reader on every render, so keep it cheap (no queries).
+Installation-wide; presence has its own rule in the free chat (`hidePresenceUsing()`).
+
 ### Several panels
 
 The free chat runs on one panel; with Chat Pro every panel can have it — an `/admin` for staff and a `/volunteer` for volunteers,
@@ -406,6 +426,26 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
   | link to the record in the header | no | no |
 
   Someone who never took part and loses access simply cannot open it any more.
+- **Read-only for some people:** `->canWriteInRecordConversationsUsing(fn (Model $record, Model $user): bool => …)` decides who of
+  those who may see the record may write. Whoever gets `false` reads the discussion, its files and search, and is notified,
+  but gets no composer and cannot react (reactions count as writing, as with `lost_access: read_only`); a mention still lets
+  them in as a reader. The rule is asked with the panel the person opens the conversation in current, and for messages you
+  send from code too: `ChatService::send()` refuses a person it says `false` for (`InvalidArgumentException`), so let a
+  system account through.
+
+  ```php
+  ChatProPlugin::make()
+      ->canWriteInRecordConversationsUsing(fn (Model $record, User $user): bool => $user->isStaff() || $user->is_system)
+  ```
+- **Referenced, but not discussed, in a panel:** `->withoutRecordConversations([...])` on a panel's `ChatProPlugin` (type keys,
+  resource or model classes) — records of those types are still attached and shown as cards there, but nobody who opens the
+  conversation in that panel opens, lists, mentions it or is notified about it, and «Discussion» / «Discuss in chat» are not
+  shown on the record page there. The only per-panel Chat Pro setting; other panels keep the discussion.
+
+  ```php
+  // OrganisationPanelProvider: organisations attach their events, staff discuss them in the admin panel.
+  ->plugin(ChatProPlugin::make()->withoutRecordConversations([EventResource::class]))
+  ```
 - **In the window:** the header links to the record's page while you may open it; an empty discussion invites the first message
   ("everyone who can see this record can read it"); search hits name the record; a reader typing before joining is named in
   «… is typing».

@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.9.0 - 2026-12-01
+
+- Requires `asignua/filament-chat` ^1.13 (the read-receipts seam).
+- New: `->hideReadReceiptsUsing(fn (Model $reader, Model $viewer, Conversation $conversation): bool)` — hide some readers' read status from some people: no ✓✓, no name in the hint, no live update; a hidden reader is not counted (in a group the others decide "read by all", in a direct conversation the message stays "sent"). Installation-wide.
+- New: `->canWriteInRecordConversationsUsing(fn (Model $record, Model $user): bool)` — who of those who may see a record may write in its discussion. Whoever gets `false` reads it and is notified, but gets no composer and cannot react; `ChatService::send()` asks the same rule (it throws `InvalidArgumentException`), so a system account posting from code must be let through. Asked with the panel the person opens the conversation in current. Installation-wide.
+- New: `->withoutRecordConversations([...])` on a panel's `ChatProPlugin` (type keys, resource or model classes): the records stay referenceable there, but nobody who opens the conversation in that panel opens, lists, mentions or is notified about it, and «Discussion» / «Discuss in chat» are hidden on the record page there; its record tokens are neither made nor accepted. The only per-panel Chat Pro setting. Thanks to Twinded for all three requests.
+- Upgrading: Composer bump only; nothing changes until you set a rule.
+
 ## v1.8.0 - 2026-12-01
 
 - Requires `asignua/filament-chat` ^1.12 (several panels, record conversations).
