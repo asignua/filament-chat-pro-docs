@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.16.1 - 2026-12-02
+
+- Fixed: a file download and the typing channel asked `closedUsing()` only of the conversation's own panel, so a closure set on one panel did not close the files and typing of conversations that belong to another (a download answered 200). Outside any panel the chat now counts as closed when any chat panel's closure says so, as the free chat's broadcast channels already do.
+- Upgrading: Composer bump. Thanks to Twinded for the report.
+
 ## v1.16.0 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.19 (`closedUsing()`).

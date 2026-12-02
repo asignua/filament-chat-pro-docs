@@ -479,7 +479,9 @@ $panel
   does not set it keeps what an earlier one set. Set them once, or identically on each panel.
 - **Closing the chat for a request** (free chat 1.19, `FilamentChatPlugin::make()->closedUsing(fn (): bool => …)` on the panel):
   besides the free chat's page, dock and components, file downloads and the typing channel refuse, and the record page's
-  discussion action and the sound player are not rendered.
+  discussion action and the sound player are not rendered. A download and the typing channel are outside any panel: there the
+  chat counts as closed when any chat panel's closure says so, whichever panel the conversation belongs to (since 1.16.1) — so
+  setting the closure on the panel the admin acts in is enough.
 - **Deleting is per panel** (since 1.13): `->deleting(false)` on one panel and `->deleting(window: 15)` on another each hold in
   their own panel. A panel that does not call `deleting()` follows the config, which the last panel that called it also wrote (as
   before); code that deletes outside any panel follows the config too. `keepText` stays installation-wide.
