@@ -400,10 +400,16 @@ $panel
   panel with the chat but without Chat Pro would get half of it. A request to any Chat Pro panel — and to the mis-set panel
   itself — then throws a `RuntimeException` naming the panel; in the console (`migrate`, `queue:work`, `package:discover`,
   deploys) the same problem is only logged as a warning, so deploys keep working. A panel without the chat is not concerned.
-- **Pro settings are installation-wide** (`config/filament-chat-pro.php`, the `ChatProPlugin` setters): attachments, deleting,
-  typing, search, sound, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
+- **Pro settings are installation-wide** (`config/filament-chat-pro.php`, the `ChatProPlugin` setters): attachments, typing,
+  search, sound, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
   set the same setting, the panel registered last wins; `canDeleteUsing()` too — the last panel that sets it wins, and a panel that
   does not set it keeps what an earlier one set. Set them once, or identically on each panel.
+- **Deleting is per panel** (since 1.13): `->deleting(false)` on one panel and `->deleting(window: 15)` on another each hold in
+  their own panel. A panel that does not call `deleting()` follows the config, which the last panel that called it also wrote (as
+  before); code that deletes outside any panel follows the config too. `keepText` stays installation-wide.
+- **Bells, mentions and the digest are built as their recipient sees the conversation:** in the recipient's panel, so its
+  `userName()` names the author, with `titleFor()` titles, in the recipient's `HasLocalePreference` language. Deleting a message
+  finds its bells the same way.
 - **Which conversations a panel sees: `panels.scope`** (`->panelScope()`):
   - `shared` (default) — every chat panel sees every conversation, as with one panel; a person in two panels has the same
     conversations in both. The panels must then separate conversations **the same way**: the same tenancy setup (no tenancy on any,

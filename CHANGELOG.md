@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.13.0 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.15 (bells built in the recipient's panel, the `startDirect` Gate ability, `titlesMatching()`, `navigationBadgeColor()`).
+- New: deleting is a setting of each panel. `->deleting()` on a panel holds in that panel; a panel that does not call it follows the config (the last one that called it), as before. `keepText` stays installation-wide.
+- Fixed: the digest named people and titled conversations as no panel in particular; each conversation's part is now built in the recipient's panel for it (`userName()`, `titleFor()`, links).
+- Fixed: deleting a message found its bells by the author's name as the deleter's panel spells it; with several panels and per-panel `userName()`, a recipient's bell named the author differently and stayed. It is now matched with the name as each recipient's panel gives it.
+- Upgrading: Composer bump (it pulls the free chat 1.15). Thanks to Twinded for the reports.
+
 ## v1.12.0 - 2026-12-01
 
 - Fix: the host's Gate can refuse a deletion. A `Gate::before()` callback, or a policy of your own for the message model, that answers `delete` on a message with `false` (or a denied Response) now hides «Delete» and makes `MessageDeletionService::delete()` throw, for the author and for moderators alike. Before, only `Gate::allows('delete', $message)` said no; the menu and the service went on. A `true` grants nothing (use `canDeleteUsing()`).
