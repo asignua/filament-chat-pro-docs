@@ -35,6 +35,9 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Hide read receipts from some people (who sees that whom has read) | | ✓ |
 | Moderation: ring moderators about record discussions, send limits, audit events for deletions | | ✓ |
 | Retention, record discussions following merged or deleted records, a person's data export | | ✓ |
+| Support inbox for record discussions: waiting for a reply, claim, resolve; reminders; saved replies | | ✓ |
+| Pinned messages and polls | | ✓ |
+| System messages (no author, shown in each reader's language) | ✓ | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -187,6 +190,11 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
 | send limits (per minute, per hour) | `limits.per_person` / `.per_conversation` / `.per_person_per_hour` / `.per_conversation_per_hour` | `->sendLimits(perPerson: 20, perPersonPerHour: fn ($user) => …)` |
 | delete conversations with no message for N days | `retention.days` / `retention.schedule` | `->retention(days: 730)` |
+| support inbox for a team (record conversations) | `inbox.enabled` | `->inbox(fn ($user): bool => …, scope: fn ($query, $agent) => …)` |
+| «remind me» in the header | `reminders.enabled` / `reminders.schedule` | `->reminders()` |
+| saved replies in the composer | — | `->savedReplies(fn ($user, $conversation): array => ['Label' => 'Text'])` |
+| pinned messages | `pins.enabled` | `->pins(canPin: fn ($user, $conversation): bool => …)` |
+| polls in group and record conversations | `polls.enabled` | `->polls()` |
 | email digest, scheduled by the package | `digest.enabled` / `digest.schedule` | `->digest(schedule: false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
@@ -363,6 +371,53 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   title, record, joined / left / last read / muted), every message they wrote (text as stored, record reference, mentions,
   sent / edited / deleted times, the names, types and sizes of their files — not the files) and their reactions. Messages of
   other people are not included.
+
+### Support inbox, reminders and saved replies
+
+For a team that answers record conversations — moderators, support, volunteers answering the organisations that write about
+their records. Needs the `create_filament_chat_pro_inbox_tables` migration (see [Upgrading notes](#upgrading-notes)).
+
+```php
+ChatProPlugin::make()
+    ->inbox(fn (User $user): bool => $user->isModerator(),
+        scope: fn (Builder $conversations, User $agent) => $conversations->whereIn('subject_id', $agent->cityEventIds()))  // optional
+    ->reminders()
+    ->savedReplies(fn (User $user, Conversation $conversation): array => $user->isModerator() ? [
+        'Thanks' => 'Thanks for your message — we are looking into it.',
+        'Rules' => 'Please read our publishing rules: https://…',
+    ] : [])
+```
+
+- **Waiting for a reply.** A message from someone outside the team marks its record conversation as waiting, from its first
+  unanswered message; a message from the team answers it. A system message changes nothing. Messages sent from code count too.
+- **The team's list** gets filters above the conversations: *My conversations* (as before), *Waiting for a reply* (oldest first),
+  *Claimed by me*, *Resolved*. They list the record conversations the team member **may see**, member or not (opening one
+  does not join it; writing does, as always), narrowed by `scope` — e.g. to their city. Up to 200 per view; the search box
+  narrows them by title.
+- **Claim** (the hand in the header) tells the team someone is on it: the others see «Claimed by Olga». It does not lock the
+  conversation. **Resolve** takes it off the waiting list until someone outside the team writes again, which reopens it.
+- **Reminders** (`->reminders()`, anyone, any conversation they may see): the clock in the header — in an hour, tomorrow at
+  9:00, next Monday at 9:00 (the app's timezone). At that time the person gets a bell that opens the conversation; one reminder
+  per person and conversation. `filament-chat-pro:send-reminders` is scheduled every minute; `->reminders(schedule: false)`
+  leaves it to you.
+- **Saved replies**: a button in the composer lists them; a click puts the text in the composer (after what is typed), to edit
+  before sending. The closure is asked when the window renders, for the person and the open conversation.
+- From code: `InboxService` (`claim()`, `unclaim()`, `resolve()`, `reopen()`, `queue($agent, InboxService::AWAITING)`,
+  `state($conversation)`) and `ReminderService` (`remind($conversation, $user, $at)`, `cancel()`, `sendDue()`).
+
+### Pinned messages and polls
+
+Both need the `create_filament_chat_pro_pins_and_polls_tables` migration.
+
+- **Pins** (`->pins()`): a bookmark in the message menu pins a message; the conversation's pinned messages (up to 10) show in a
+  bar above the feed — the newest, or all of them unfolded — and a click jumps to the message. Whoever may write in the
+  conversation pins and unpins; `->pins(canPin: fn (User $user, Conversation $c): bool => $c->created_by_user_id === $user->id)`
+  narrows it. A deleted message leaves the bar; pins follow merged record conversations.
+- **Polls** (`->polls()`, group and record conversations): a chart button in the composer opens a form — the question, the
+  options (one per line, 2 to 10), one answer or several. The poll is a message whose text is the question. Members vote with
+  a click (a click on their vote takes it back; with several answers each option toggles), see the counts and how many people
+  voted — not who. The author closes the poll. From code: `PollService::create($conversation, $author, $question, $options,
+  multiple: true)`, `vote()`, `close()`, `results()`.
 
 ### Hidden read receipts
 
@@ -604,6 +659,17 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
   wins for the whole installation (see [Several panels](#several-panels)).
 
 ## Upgrading notes
+
+- **1.14** needs `asignua/filament-chat` `^1.17`. New optional migrations: `create_filament_chat_pro_inbox_tables` (inbox and
+  reminders: `chat_conversation_states`, `chat_reminders`), `create_filament_chat_pro_pins_and_polls_tables` (`chat_pins`,
+  `chat_polls`, `chat_poll_votes`), and the free chat's `add_system_to_filament_chat_messages` (system messages). Nothing
+  changes until you switch the features on:
+
+  ```bash
+  php artisan vendor:publish --tag=filament-chat-pro-migrations
+  php artisan vendor:publish --tag=filament-chat-migrations
+  php artisan migrate
+  ```
 
 - **1.8** needs `asignua/filament-chat` `^1.12`. A host with one chat panel needs nothing besides the Composer bump
   (`composer require asignua/filament-chat-pro:^1.8 asignua/filament-chat:^1.12`): without the new migrations the chat works as

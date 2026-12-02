@@ -2,6 +2,18 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.14.0 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.17 (system messages, the window's `conversationList()` seam).
+- New: support inbox for a team that answers record conversations — `->inbox(fn (User $user): bool, scope: fn (Builder $conversations, User $agent))`. A message from outside the team marks the conversation as waiting for a reply, one from the team answers it. Team members get list filters (waiting for a reply, claimed by me, resolved) over the record conversations they may see, member or not, and claim / resolve in the header; a new question reopens a resolved conversation. `Services\InboxService`.
+- New: reminders — `->reminders()`: «remind me in an hour / tomorrow / next week» in the header, a bell at that time (`filament-chat-pro:send-reminders`, scheduled every minute unless `reminders.schedule` is false). `Services\ReminderService`, `Notifications\ReminderNotification`.
+- New: saved replies — `->savedReplies(fn (User $user, Conversation $c): array)`: a composer button puts the chosen text in the composer.
+- New: pinned messages — `->pins(canPin: fn (User $user, Conversation $c): bool)`: a pin in the message menu, the pinned messages (up to 10) in a bar above the feed. `Services\PinService`.
+- New: polls — `->polls()`, in group and record conversations: a composer button opens the form (question, 2–10 options, one or several answers); members vote, change or take back their vote and see the counts; the author closes it. `Services\PollService`.
+- New optional migrations `create_filament_chat_pro_inbox_tables` (inbox, reminders) and `create_filament_chat_pro_pins_and_polls_tables` (pins, polls). 38 new strings in all 47 languages.
+- Search hits name a system message's sender «System».
+- Upgrading: Composer bump; publish and run the migrations only for the new features. Thanks to Twinded for the ideas.
+
 ## v1.13.0 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.15 (bells built in the recipient's panel, the `startDirect` Gate ability, `titlesMatching()`, `navigationBadgeColor()`).
