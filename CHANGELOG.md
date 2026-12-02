@@ -2,6 +2,16 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.15.0 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.18 (bells carry their message's ulid; system texts in more locales).
+- Fixed: deleting a message matched its bells with the author named in the deleting person's locale, so a name that depends on the language (or «Unknown user») missed the bell of a reader in another language, which kept the deleted text. Bells are now found by the message ulid they carry (free chat 1.18), whoever received them — a bell of an edited message's original text goes too; older bells are matched with the author named in the recipient's panel and language.
+- New: `->polls(canCreate: fn (User $user, Conversation $c): bool)` and `->reminders(canRemind: …)` — who may open a poll or set a reminder (everyone who may write still votes). `PollService::canCreate()`, `ReminderService::canRemind()`.
+- New: inbox `exclude: fn (Conversation $c): bool` — a conversation that never waits (a closed record). `InboxService::recompute($conversation)` works the waiting state out again from the messages left, counting only writers who may still see the conversation; deleting a message calls it, so a deleted answer puts the question back in the queue.
+- New: `SendLimits::remaining($user, $conversation)` — for each limit that is set, the limit, the messages left and the seconds until the window resets, to warn before the refusal.
+- New: search finds a system message in the free chat's `messages.system_locales` too, and shows its hit in the reader's language.
+- Upgrading: Composer bump (pulls filament-chat 1.18). Thanks to Twinded for the reports.
+
 ## v1.14.0 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.17 (system messages, the window's `conversationList()` seam).

@@ -190,11 +190,11 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
 | send limits (per minute, per hour) | `limits.per_person` / `.per_conversation` / `.per_person_per_hour` / `.per_conversation_per_hour` | `->sendLimits(perPerson: 20, perPersonPerHour: fn ($user) => …)` |
 | delete conversations with no message for N days | `retention.days` / `retention.schedule` | `->retention(days: 730)` |
-| support inbox for a team (record conversations) | `inbox.enabled` | `->inbox(fn ($user): bool => …, scope: fn ($query, $agent) => …)` |
-| «remind me» in the header | `reminders.enabled` / `reminders.schedule` | `->reminders()` |
+| support inbox for a team (record conversations) | `inbox.enabled` | `->inbox(fn ($user): bool => …, scope: fn ($query, $agent) => …, exclude: fn ($conversation): bool => …)` |
+| «remind me» in the header | `reminders.enabled` / `reminders.schedule` | `->reminders(canRemind: fn ($user, $conversation): bool => …)` |
 | saved replies in the composer | — | `->savedReplies(fn ($user, $conversation): array => ['Label' => 'Text'])` |
 | pinned messages | `pins.enabled` | `->pins(canPin: fn ($user, $conversation): bool => …)` |
-| polls in group and record conversations | `polls.enabled` | `->polls()` |
+| polls in group and record conversations | `polls.enabled` | `->polls(canCreate: fn ($user, $conversation): bool => …)` |
 | email digest, scheduled by the package | `digest.enabled` / `digest.schedule` | `->digest(schedule: false)` |
 | download route | `routes.prefix` / `routes.middleware` | — |
 | attachments table | `tables.attachments` | — (set it before migrating) |
@@ -253,7 +253,7 @@ before, and a paste that carries text plus only an unnamed picture of it (a cell
 A trash button in the message menu opens a confirmation (Filament's modal). The message is **soft-deleted**: everyone sees «Message
 deleted» in its place (a quote of it too, and the unread counters follow), and the message is **really erased**: in the same transaction its
 text, record reference and mentions are blanked in the row, its files and rows are removed, and the bell notifications that quoted it are
-deleted (they carry no message id, so they are matched by identity, never by time: chat notification type, member, this conversation's link, the author named in the title, and the exact quoted preview). The other members' feeds refresh
+deleted — found by the message ulid they carry (free chat 1.18), whoever received them; older bells without it are matched by identity, never by time: chat notification type, member, this conversation's link, the author named in the title as the recipient's panel names them in the recipient's language, and the exact quoted preview. The other members' feeds refresh
 through the chat's own channel. Hosts that need an audit trail set `delete.keep_text` (`->deleting(keepText: true)`): the row then keeps its
 content — readable by anyone with database access. In the conversation list a deleted latest message gives way to the previous one (for groups
 you left too).
@@ -294,6 +294,16 @@ Past a limit the composer keeps the text and says when to try again (in seconds,
 (`ChatService::send()`) are not counted, so a system account is never held back. The counters live in Laravel's rate limiter
 (the cache).
 
+To warn before the refusal, `SendLimits::remaining($user, $conversation)` gives each limit that is set — the limit, the
+messages left and the seconds until its window resets (0 when nothing is counted yet):
+
+```php
+use Asignua\FilamentChatPro\Support\SendLimits;
+
+SendLimits::remaining($user, $conversation);
+// ['per_person_per_hour' => ['limit' => 20, 'remaining' => 3, 'resets_in' => 1260]]
+```
+
 ### Typing indicator
 
 While someone types, the others see «Olga is typing…», «Olga and Ivan are typing…» or «3 people are typing…» above the input; it
@@ -321,7 +331,8 @@ nothing — there is no channel to whisper on.
   before you left. Search covers the conversations you take part in: a record conversation gives hits only if you have taken
   part in it and only while you may read it (its hits name the record) — a reader who never wrote opens it from the record page, search does not
   find it for them. With `panels.scope = panel`, searching inside a chat panel covers that panel's conversations and those without
-  a panel (from before). Queries live in `MessageSearchRepository`. For millions of messages bring your own engine.
+  a panel (from before). A system message (free chat `sendSystem()`) is also found in the languages listed in the free chat's
+  `messages.system_locales` (free chat 1.18) — its hit shows the text in the reader's language. Queries live in `MessageSearchRepository`. For millions of messages bring your own engine.
 
 ### Multi-tenancy
 
@@ -380,8 +391,9 @@ their records. Needs the `create_filament_chat_pro_inbox_tables` migration (see 
 ```php
 ChatProPlugin::make()
     ->inbox(fn (User $user): bool => $user->isModerator(),
-        scope: fn (Builder $conversations, User $agent) => $conversations->whereIn('subject_id', $agent->cityEventIds()))  // optional
-    ->reminders()
+        scope: fn (Builder $conversations, User $agent) => $conversations->whereIn('subject_id', $agent->cityEventIds()),  // optional
+        exclude: fn (Conversation $conversation): bool => $conversation->subject?->isClosed() ?? false)                  // optional
+    ->reminders(canRemind: fn (User $user, Conversation $conversation): bool => $user->isModerator())                   // optional rule
     ->savedReplies(fn (User $user, Conversation $conversation): array => $user->isModerator() ? [
         'Thanks' => 'Thanks for your message — we are looking into it.',
         'Rules' => 'Please read our publishing rules: https://…',
@@ -390,20 +402,24 @@ ChatProPlugin::make()
 
 - **Waiting for a reply.** A message from someone outside the team marks its record conversation as waiting, from its first
   unanswered message; a message from the team answers it. A system message changes nothing. Messages sent from code count too.
+  A conversation `exclude` says yes to never waits (a closed record). Deleting a message works the state out again from what is
+  left — a deleted answer puts the question back in the queue; `InboxService::recompute($conversation)` does the same from code:
+  call it when someone loses access to the record (whoever may no longer see the conversation does not keep it waiting) or when
+  your `exclude` answer changes.
 - **The team's list** gets filters above the conversations: *My conversations* (as before), *Waiting for a reply* (oldest first),
   *Claimed by me*, *Resolved*. They list the record conversations the team member **may see**, member or not (opening one
   does not join it; writing does, as always), narrowed by `scope` — e.g. to their city. Up to 200 per view; the search box
   narrows them by title.
 - **Claim** (the hand in the header) tells the team someone is on it: the others see «Claimed by Olga». It does not lock the
   conversation. **Resolve** takes it off the waiting list until someone outside the team writes again, which reopens it.
-- **Reminders** (`->reminders()`, anyone, any conversation they may see): the clock in the header — in an hour, tomorrow at
+- **Reminders** (`->reminders()`, anyone, any conversation they may see — `canRemind:` narrows it, e.g. to the team): the clock in the header — in an hour, tomorrow at
   9:00, next Monday at 9:00 (the app's timezone). At that time the person gets a bell that opens the conversation; one reminder
   per person and conversation. `filament-chat-pro:send-reminders` is scheduled every minute; `->reminders(schedule: false)`
   leaves it to you.
 - **Saved replies**: a button in the composer lists them; a click puts the text in the composer (after what is typed), to edit
   before sending. The closure is asked when the window renders, for the person and the open conversation.
-- From code: `InboxService` (`claim()`, `unclaim()`, `resolve()`, `reopen()`, `queue($agent, InboxService::AWAITING)`,
-  `state($conversation)`) and `ReminderService` (`remind($conversation, $user, $at)`, `cancel()`, `sendDue()`).
+- From code: `InboxService` (`claim()`, `unclaim()`, `resolve()`, `reopen()`, `recompute()`, `queue($agent, InboxService::AWAITING)`,
+  `state($conversation)`) and `ReminderService` (`remind($conversation, $user, $at)`, `cancel()`, `canRemind()`, `sendDue()`).
 
 ### Pinned messages and polls
 
@@ -416,7 +432,8 @@ Both need the `create_filament_chat_pro_pins_and_polls_tables` migration.
 - **Polls** (`->polls()`, group and record conversations): a chart button in the composer opens a form — the question, the
   options (one per line, 2 to 10), one answer or several. The poll is a message whose text is the question. Members vote with
   a click (a click on their vote takes it back; with several answers each option toggles), see the counts and how many people
-  voted — not who. The author closes the poll. From code: `PollService::create($conversation, $author, $question, $options,
+  voted — not who. The author closes the poll. `->polls(canCreate: fn (User $user, Conversation $c): bool => $user->isModerator())`
+  narrows who may open one; everyone who may write still votes. From code: `PollService::create($conversation, $author, $question, $options,
   multiple: true)`, `vote()`, `close()`, `results()`.
 
 ### Hidden read receipts
@@ -464,7 +481,7 @@ $panel
   before); code that deletes outside any panel follows the config too. `keepText` stays installation-wide.
 - **Bells, mentions and the digest are built as their recipient sees the conversation:** in the recipient's panel, so its
   `userName()` names the author, with `titleFor()` titles, in the recipient's `HasLocalePreference` language. Deleting a message
-  finds its bells the same way.
+  finds its bells by the message ulid they carry (free chat 1.18); an older bell, the same way it was built.
 - **Which conversations a panel sees: `panels.scope`** (`->panelScope()`):
   - `shared` (default) — every chat panel sees every conversation, as with one panel; a person in two panels has the same
     conversations in both. The panels must then separate conversations **the same way**: the same tenancy setup (no tenancy on any,
@@ -627,11 +644,10 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 ## Gotchas
 
 - **The `notifications.data` column must stay Laravel's stock `text`.** The bell cleanup looks the body up with `LIKE` on the stored JSON; a MySQL `json` or PostgreSQL `jsonb` column re-serialises the value (spaces, raw unicode), so nothing would match and the bells would keep the deleted text.
-- **Deleting a message removes its bell notifications by text identity.** The free chat's notification data has no message id, so a bell
-  is deleted when it is a chat notification of this conversation, its title is a free-chat title template filled with exactly the message's author (any locale: the request's, the fallback, the recipient's preferred one, every shipped or host-overridden one; the group title may be anything) and its body equals the message's
-  preview exactly. Consequences: two identical texts by the same author in the same conversation lose both bells; the bell of an
-  edited message's original text and bells whose author was renamed since stay. Follow-up for the owner: add the message ulid to the
-  free `filament-chat` notification data, then match on it.
+- **Bells sent before free chat 1.18 are removed by text identity.** Since 1.18 a bell carries its message's ulid and goes by it. An
+  older one has no message id, so it is deleted when it is a chat notification of this conversation, its title is a free-chat title template filled with exactly the message's author as the recipient's panel names them in the recipient's language (any locale: the request's, the fallback, the recipient's preferred one, every shipped or host-overridden one; the group title may be anything) and its body equals the message's
+  preview exactly. Consequences, for those older bells only: two identical texts by the same author in the same conversation lose both bells; the bell of an
+  edited message's original text and bells whose author was renamed since stay.
 
 - **Both migrations are required** even if you switch a feature off: the message model gains `SoftDeletes` and an `attachments`
   relation, and every query then filters on `deleted_at`.
