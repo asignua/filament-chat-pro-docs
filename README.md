@@ -374,7 +374,7 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 
 - **Retention:** `retention.days` (`->retention(days: 730)`) deletes conversations with no message for that many days (one
   never written in counts from its creation) for good — messages, reactions, files, participants and the bells that link to
-  them. Off (null) by default. The package schedules `filament-chat-pro:prune-conversations` daily at 03:30; `retention.schedule`
+  them (new message, mention, reminder). Off (null) by default. The package schedules `filament-chat-pro:prune-conversations` daily at 03:30; `retention.schedule`
   false (`->retention(730, schedule: false)`) leaves it to you. `--dry-run` lists what would go, `--days=` overrides the period.
   Every tenant and panel is pruned. Each deletion fires `Events\ConversationDeleted` (`$conversation`, `$reason`).
 - **Export for a right of access request:** `php artisan filament-chat-pro:export-messages {user key} --path=export.json`, or
@@ -477,6 +477,9 @@ $panel
   search, sound, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
   set the same setting, the panel registered last wins; `canDeleteUsing()` too — the last panel that sets it wins, and a panel that
   does not set it keeps what an earlier one set. Set them once, or identically on each panel.
+- **Closing the chat for a request** (free chat 1.19, `FilamentChatPlugin::make()->closedUsing(fn (): bool => …)` on the panel):
+  besides the free chat's page, dock and components, file downloads and the typing channel refuse, and the record page's
+  discussion action and the sound player are not rendered.
 - **Deleting is per panel** (since 1.13): `->deleting(false)` on one panel and `->deleting(window: 15)` on another each hold in
   their own panel. A panel that does not call `deleting()` follows the config, which the last panel that called it also wrote (as
   before); code that deletes outside any panel follows the config too. `keepText` stays installation-wide.

@@ -2,6 +2,13 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.16.0 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.19 (`closedUsing()`).
+- New: while a panel's `closedUsing()` closes the chat, file downloads (403) and the typing channel refuse, and the «Discussion» record action and the sound player are not rendered.
+- Fixed: deleting a conversation (retention, `RecordConversations::delete()`, a merge) left its reminder bells, which still linked to it; `ReminderNotification` bells go with the chat's other bells.
+- Upgrading: Composer bump. Thanks to Twinded for the reports.
+
 ## v1.15.1 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.18.1 (a deleted system message is shown as deleted).
