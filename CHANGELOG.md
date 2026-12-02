@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.15.1 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.18.1 (a deleted system message is shown as deleted).
+- Fixed: merging two record conversations did not work the inbox's waiting state out again; `merge()` now calls `InboxService::recompute()`, so a team reply moved in after a waiting question answers it.
+- Fixed: `InboxService::recompute()` skipped messages whose author's account is gone, so deleting a team account sent the conversations it had answered back to waiting. Such a message now counts as an answer.
+- Fixed: deleting a system message blanked its body but kept its parameters and its texts in other languages; it now keeps only the translation key.
+- Upgrading: Composer bump. Thanks to Twinded for the reports.
+
 ## v1.15.0 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.18 (bells carry their message's ulid; system texts in more locales).

@@ -403,7 +403,8 @@ ChatProPlugin::make()
 - **Waiting for a reply.** A message from someone outside the team marks its record conversation as waiting, from its first
   unanswered message; a message from the team answers it. A system message changes nothing. Messages sent from code count too.
   A conversation `exclude` says yes to never waits (a closed record). Deleting a message works the state out again from what is
-  left — a deleted answer puts the question back in the queue; `InboxService::recompute($conversation)` does the same from code:
+  left — a deleted answer puts the question back in the queue (a merge of two records does the same, and a message whose author's
+  account is gone counts as an answer); `InboxService::recompute($conversation)` does the same from code:
   call it when someone loses access to the record (whoever may no longer see the conversation does not keep it waiting) or when
   your `exclude` answer changes.
 - **The team's list** gets filters above the conversations: *My conversations* (as before), *Waiting for a reply* (oldest first),
