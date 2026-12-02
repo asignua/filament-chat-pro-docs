@@ -2,6 +2,15 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.17.0 - 2026-12-02
+
+- Requires `asignua/filament-chat` ^1.20.
+- New: `SystemMessageService::send($conversation, $key, $params, files: [...], link: …, linkLabel: …)` — a system message with files (pictures in the grid and the lightbox, the usual rules and download route) and a link under its text, its label read in each reader's language. Stored in the message's transaction.
+- New: `->canWriteInConversationsUsing(fn (Model $user, Conversation $conversation): bool)` makes a conversation read-only for some members (an announcements group): no composer, reactions, edits or votes, `ChatService::send()` refuses them; leaving and muting still work; system messages are not asked.
+- New: `AttachmentService::attach()` also takes files on the server (a path's `SplFileInfo`, an `UploadedFile`); they are copied and left in place.
+- Fixed: «Remind me» tomorrow / next Monday at 9:00 was 9:00 UTC; it is now 9:00 in the panel's timezone (`FilamentTimezone`), so «next week» set on a Sunday evening no longer skips a week. `ReminderService::remind()` stores any moment in the app's timezone.
+- Upgrading: Composer bump. Thanks to Twinded for the reports.
+
 ## v1.16.1 - 2026-12-02
 
 - Fixed: a file download and the typing channel asked `closedUsing()` only of the conversation's own panel, so a closure set on one panel did not close the files and typing of conversations that belong to another (a download answered 200). Outside any panel the chat now counts as closed when any chat panel's closure says so, as the free chat's broadcast channels already do.

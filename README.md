@@ -185,6 +185,7 @@ comes from the config. Closures (`canDeleteUsing`, `canWriteInRecordConversation
 | record conversation after losing access to the record | `record_conversations.lost_access` (`hide` / `read_only`) | `->lostAccess('read_only')` |
 | «Discuss in chat» opens the record conversation | `record_conversations.replace_discuss_action` | `->replaceDiscussAction(false)` |
 | who of those who may see a record may write in its discussion | — | `->canWriteInRecordConversationsUsing(fn ($record, $user) => …)` |
+| who of a conversation's members may write in it (announcements) | — | `->canWriteInConversationsUsing(fn ($user, $conversation): bool => …)` |
 | record types referenced in this panel without their discussion (per panel) | — | `->withoutRecordConversations([EventResource::class])` |
 | whose read status is hidden from whom | — | `->hideReadReceiptsUsing(fn ($reader, $viewer, $conversation) => …)` |
 | who else is rung about a record conversation's message | — | `->alsoNotifyInRecordConversationsUsing(fn ($record, $message, $participants) => …)` |
@@ -414,7 +415,7 @@ ChatProPlugin::make()
 - **Claim** (the hand in the header) tells the team someone is on it: the others see «Claimed by Olga». It does not lock the
   conversation. **Resolve** takes it off the waiting list until someone outside the team writes again, which reopens it.
 - **Reminders** (`->reminders()`, anyone, any conversation they may see — `canRemind:` narrows it, e.g. to the team): the clock in the header — in an hour, tomorrow at
-  9:00, next Monday at 9:00 (the app's timezone). At that time the person gets a bell that opens the conversation; one reminder
+  9:00, next Monday at 9:00 (the panel's timezone — `FilamentTimezone`, as the chat shows its times; since 1.17). At that time the person gets a bell that opens the conversation; one reminder
   per person and conversation. `filament-chat-pro:send-reminders` is scheduled every minute; `->reminders(schedule: false)`
   leaves it to you.
 - **Saved replies**: a button in the composer lists them; a click puts the text in the composer (after what is typed), to edit
@@ -436,6 +437,37 @@ Both need the `create_filament_chat_pro_pins_and_polls_tables` migration.
   voted — not who. The author closes the poll. `->polls(canCreate: fn (User $user, Conversation $c): bool => $user->isModerator())`
   narrows who may open one; everyone who may write still votes. From code: `PollService::create($conversation, $author, $question, $options,
   multiple: true)`, `vote()`, `close()`, `results()`.
+
+### Announcements: system messages with files and a link, read-only groups
+
+- **Files and a link with a system message** (`SystemMessageService`): the free chat's system message — a translation key shown
+  in each reader's language — plus files stored like a person's attachments (pictures in the grid and the lightbox, the same
+  download route and the same type and size rules; attachments must be on) and one link under the text. The link is an
+  http(s) URL or a path of your app (anything else is refused); its label is a translation key read in the reader's language
+  with the same parameters, or the URL itself. A file that is refused stores nothing and rings nobody. Deleting the message
+  takes its files and its link with it.
+
+  ```php
+  app(SystemMessageService::class)->send(
+      $announcements,
+      'boucle.released',                       // lang/fr/boucle.php: 'released' => 'La version :version est sortie.'
+      ['version' => '2.3'],
+      files: [storage_path('app/changes/2.3.png')],   // paths on the server, or UploadedFile / Illuminate\Http\File
+      link: route('changes.show', 42),
+      linkLabel: 'boucle.see_changes',
+  );
+  ```
+- **Read-only for some members:** `->canWriteInConversationsUsing(fn (Model $user, Conversation $conversation): bool => …)`
+  decides who of a conversation's members may write in it — your announcements group, where only system messages and a few
+  authors post. Whoever gets `false` reads it and is notified, but gets no composer and cannot react, edit or vote in its
+  polls; they may still leave or mute it. `ChatService::send()` refuses them too, so let an account you post with through.
+  System messages are not asked; record conversations follow `canWriteInRecordConversationsUsing()` instead.
+  Installation-wide; asked on every render, so keep it cheap.
+
+  ```php
+  ChatProPlugin::make()
+      ->canWriteInConversationsUsing(fn (User $user, Conversation $c): bool => $c->title !== 'Announcements' || $user->is_staff)
+  ```
 
 ### Hidden read receipts
 
@@ -733,7 +765,7 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
+`Services\MessageDeletionService`, `Services\SystemMessageService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
 `Services\ConversationDeletionService`, `Support\TypingChannel`,
 `Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
 `findOrCreate($record, $author)`, `move()`, `merge()`, `delete()`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route
