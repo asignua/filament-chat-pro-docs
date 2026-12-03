@@ -383,6 +383,9 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   them (new message, mention, reminder). Off (null) by default. The package schedules `filament-chat-pro:prune-conversations` daily at 03:30; `retention.schedule`
   false (`->retention(730, schedule: false)`) leaves it to you. `--dry-run` lists what would go, `--days=` overrides the period.
   Every tenant and panel is pruned. Each deletion fires `Events\ConversationDeleted` (`$conversation`, `$reason`).
+- **Conversations that are never pruned:** `->retention(days: 731, keep: fn (Builder $query) => $query->where('subject_key', 'like', 'team:%'))`
+  — the closure narrows a query of all conversations to the ones to keep (permanent groups, announcements); they are left out
+  by key, so conversations where the column is NULL (direct ones have no `subject_key`) are still pruned.
 - **Export for a right of access request:** `php artisan filament-chat-pro:export-messages {user key} --path=export.json`, or
   `app(MessageExport::class)->forUser($user)` for an array. It holds the conversations the person is or was in (type, group
   title, record, joined / left / last read / muted), every message they wrote (text as stored, record reference, mentions,

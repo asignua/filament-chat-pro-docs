@@ -2,6 +2,12 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.18.0 - 2026-12-03
+
+- New: `->retention(days: …, keep: fn (Builder $query) => $query->where('subject_key', 'like', 'team:%'))` — conversations that `filament-chat-pro:prune-conversations` never deletes (permanent groups, announcements). The closure narrows a query of all conversations to the ones to keep; they are excluded by key, so a NULL column (direct conversations have no `subject_key`) keeps nothing by accident.
+- Fixed: building the schedule asked the database whether the inbox tables exist before reading `reminders.schedule`, so every boot that resolved the scheduler queried the database, even with `->reminders(schedule: false)` or before the database exists. The schedule is now built from the config alone; `filament-chat-pro:send-reminders` still does nothing until the inbox migration has run.
+- Upgrading: Composer bump. Thanks to Twinded for the reports.
+
 ## v1.17.2 - 2026-12-03
 
 - Docs: the README's introduction and comparison cover the support inbox, pins and polls, announcements and UUID / ULID keys; the requirement reads `asignua/filament-chat` ^1.20.1. No code changes.
