@@ -49,6 +49,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | "Olga is typing…" indicator | | ✓ |
 | Search every message across your conversations | | ✓ |
 | New-message sound (built-in chime or your file) | | ✓ |
+| Desktop notifications: sender, conversation and the start of the message | | ✓ |
 | Email digest of unread messages | | ✓ |
 
 Chat Pro is an add-on: it requires the free package and builds on its extension seams, so conversations and settings carry over.
@@ -359,6 +360,22 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
   let a page sound only after the first click or key press on it.
 - Everyone can turn it off with the speaker button in the conversation header — remembered in that browser. A conversation muted with chat's 🔕 (chat 1.11) never sounds, nor one that does not notify you (a record conversation you only read, `read_only`). `sound.enabled` / `->sound(false)`.
 
+### Desktop notifications
+
+- A browser notification (the system's own, outside the page) when a message from someone else arrives: the sender, the
+  conversation for a group, and the start of the message. A click brings the tab forward and opens the conversation — in the
+  slide-over, or on the Chat page.
+- Each person turns them on with the «Enable notifications» bell in the conversation header: the browser asks for the
+  permission once, and the same button turns them off and on again — remembered in that browser. Blocked in the browser's
+  settings, the button says so.
+- The rules of the sound: nothing for a conversation muted with 🔕, nor one that does not notify the person (a record
+  conversation they only read, `read_only`); one tab of the browser shows it; one notification per conversation, the next
+  message replaces it. None while a tab of the panel is in front of them (visible and focused) — the toast is there.
+- The event carries no text: the tab asks the server, which checks the conversation as for the toast (they see it, did not mute
+  it, may be notified, did not write it, had not left the group).
+- The page must be served over HTTPS (or localhost). They show while the browser is open, on any of its tabs of the panel; with
+  the browser closed nothing arrives (that would be Web Push). `desktop_notifications.enabled` / `->desktopNotifications(false)`.
+
 ### Email digest
 
 - Messages from others left unread for `digest.after` minutes (60) go to the person's email: one mail with every such
@@ -607,7 +624,7 @@ $panel
   itself — then throws a `RuntimeException` naming the panel; in the console (`migrate`, `queue:work`, `package:discover`,
   deploys) the same problem is only logged as a warning, so deploys keep working. A panel without the chat is not concerned.
 - **Pro settings are installation-wide** (`config/filament-chat-pro.php`, the `ChatProPlugin` setters): attachments, typing,
-  search, sound, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
+  search, sound, desktop notifications, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
   set the same setting, the panel registered last wins; `canDeleteUsing()` too — the last panel that sets it wins, and a panel that
   does not set it keeps what an earlier one set. Set them once, or identically on each panel.
 - **Closing the chat for a request** (free chat 1.19, `FilamentChatPlugin::make()->closedUsing(fn (): bool => …)` on the panel):
@@ -690,7 +707,7 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
   | in the list, unread counters | no | yes (current participants; not one who left) |
   | open and read the history, download its files, search it | no | yes |
   | write, react, type, be mentioned | no | no (the composer is closed) |
-  | bell, toast, sound, digest | no | no |
+  | bell, toast, sound, desktop notification, digest | no | no |
   | link to the record in the header | no | no |
 
   Someone who never took part and loses access simply cannot open it any more.

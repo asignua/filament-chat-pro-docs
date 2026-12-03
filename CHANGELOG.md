@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.22.0 - 2026-12-03
+
+- New: desktop notifications on a new message from someone else — the sender, the conversation and the start of the message; a click opens the conversation (in the slide-over, or on the Chat page). Each person enables them with the «Enable notifications» bell in the conversation header (the browser asks for the permission) and turns them off there, per browser. Same rules as the sound: nothing for a muted conversation or a `read_only` one, one tab of the browser shows it, one notification per conversation; none while a tab of the panel is in front of them, where the toast is. The text is read on the server after the toast's checks, never carried by the event. `desktop_notifications.enabled` / `->desktopNotifications(false)`; needs HTTPS.
+- Upgrading: Composer bump, nothing to change; the bell appears in the conversation header. Thanks to Twinded for the request.
+
 ## v1.21.0 - 2026-12-03
 
 - New: `Asignua\FilamentChatPro\Support\SystemMarkdown`, the safe Markdown renderer of system messages, public and documented for your own pages: `toHtml($markdown)` (an `HtmlString`: HTML escaped, `javascript:` / `data:` links dropped, pictures as their alt text, other sites' links in a new tab), `toText($markdown)` (one line without marks, as previews and bells show it) and `escape($text)`. The chat now draws through it, so text on a page of yours and in the chat comes out the same.
