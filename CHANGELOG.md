@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.21.0 - 2026-12-03
+
+- New: `Asignua\FilamentChatPro\Support\SystemMarkdown`, the safe Markdown renderer of system messages, public and documented for your own pages: `toHtml($markdown)` (an `HtmlString`: HTML escaped, `javascript:` / `data:` links dropped, pictures as their alt text, other sites' links in a new tab), `toText($markdown)` (one line without marks, as previews and bells show it) and `escape($text)`. The chat now draws through it, so text on a page of yours and in the chat comes out the same.
+- Upgrading: Composer bump, nothing to change. Thanks to Twinded for the request.
+
 ## v1.20.0 - 2026-12-03
 
 - New: `->systemMarkdown('chat.annonces.texte', params: ['corps'])` — the named parameters go in as Markdown instead of escaped text, for a body written by your own team. They are made as safe as the key's text (HTML escaped, `javascript:` / `data:` links dropped, pictures as their alt text); the other parameters stay text. When several calls match a key, the parameters of every match count. Previews, toasts, bells and search get them without their marks.

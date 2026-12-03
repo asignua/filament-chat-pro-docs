@@ -504,6 +504,16 @@ Blade view for its key. None of it needs the chat's inner markup.
   // 'annonces' => ['texte' => "### :titre\n\n:corps"] — :corps is Markdown, :titre stays text
   ChatProPlugin::make()->systemMarkdown('chat.annonces.texte', params: ['corps'])
   ```
+- **The same Markdown outside the chat:** `SystemMarkdown` is the renderer the chat uses, so a page of your own (an
+  updates page, a mail) draws the same text the same way. `SystemMarkdown::toHtml($markdown)` returns safe HTML as an
+  `HtmlString`, `SystemMarkdown::toText($markdown)` the text without its marks on one line (what previews and bells
+  show), and `SystemMarkdown::escape($text)` escapes a value's Markdown characters so it reads as typed.
+
+  ```php
+  use Asignua\FilamentChatPro\Support\SystemMarkdown;
+
+  {{ SystemMarkdown::toHtml('### '.SystemMarkdown::escape($update->titre)."\n\n".$update->texte) }}
+  ```
 - **Width and alignment:** `->systemLayout($for, width: 'wide', align: 'start')` instead of the centred pill: `width`
   `'auto'` (the pill, up to 85 %), `'wide'` (a card up to 36 rem) or `'full'` (the feed's width), `align` `'center'`, `'start'`
   or `'end'`. A wide or full one reads at 14 px. `$for` is a key, a pattern with `*`, a list of them, or
