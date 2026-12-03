@@ -93,7 +93,7 @@ access to the private Composer repository. See [LICENSE.md](https://github.com/a
 - PHP 8.3+
 - Laravel 12 or 13
 - Filament 5
-- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.20.1` (installed with it as a dependency)
+- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.21` (installed with it as a dependency)
 - Real-time chat over Reverb or Pusher for the typing indicator (everything else works with polling)
 
 ## Installation
@@ -448,6 +448,9 @@ Both need the `create_filament_chat_pro_pins_and_polls_tables` migration.
 
 ### Announcements: system messages with files and a link, read-only groups
 
+A system message can read like a short card: a cover, a title and formatted text, a few buttons, its own width — or your own
+Blade view for its key. None of it needs the chat's inner markup.
+
 - **Files and a link with a system message** (`SystemMessageService`): the free chat's system message — a translation key shown
   in each reader's language — plus files stored like a person's attachments (pictures in the grid and the lightbox, the same
   download route and the same type and size rules; attachments must be on) and one link under the text. The link is an
@@ -465,6 +468,80 @@ Both need the `create_filament_chat_pro_pins_and_polls_tables` migration.
       linkLabel: 'boucle.see_changes',
   );
   ```
+- **A cover, several links or buttons, alt text:** `cover:` puts a picture across the top of the message instead of the
+  grid; `links:` adds more links, each a text link or a Filament button (after `link:`, which stays as it was);
+  `SystemFile::make($path)->alt('boucle.screen_alt')` gives a picture its alternative text (a translation key read with the
+  message's parameters, or plain text) instead of its file name — in the feed, in the lightbox and on the cover.
+
+  ```php
+  use Asignua\FilamentChatPro\Data\SystemFile;
+  use Asignua\FilamentChatPro\Data\SystemLink;
+
+  app(SystemMessageService::class)->send(
+      $announcements,
+      'chat.annonces.nouveaute',
+      ['version' => '2.4'],
+      cover: SystemFile::make(storage_path('app/changes/2.4.png'))->alt('chat.annonces.cover_alt'),
+      links: [
+          SystemLink::make(route('changes.show', 24), 'chat.annonces.see')->button(),
+          SystemLink::make('/admin/changes', 'chat.annonces.all')->button(color: 'gray'),
+      ],
+  );
+  ```
+- **Markdown:** `->systemMarkdown('chat.annonces.*')` reads the text of those keys as Markdown — paragraphs, lists, emphasis,
+  inline code, links, tables (GitHub's flavour). It is made safe: HTML in it is escaped, `javascript:` and `data:` links are
+  dropped, a picture shows as its alt text (no request to another server), another site's link opens in a new tab. The
+  parameters stay text: their Markdown characters are escaped, so an organiser's `*Pride*` stays as typed (use them outside
+  inline code). Previews, toasts, bells and search get the text without its marks. No argument — every system message.
+
+  ```php
+  // lang/fr/chat.php: 'annonces' => ['nouveaute' => "### Boucle :version\n\n- Recherche plus rapide\n- Export en `CSV`"]
+  ChatProPlugin::make()->systemMarkdown('chat.annonces.*')
+  ```
+- **Width and alignment:** `->systemLayout($for, width: 'wide', align: 'start')` instead of the centred pill: `width`
+  `'auto'` (the pill, up to 85 %), `'wide'` (a card up to 36 rem) or `'full'` (the feed's width), `align` `'center'`, `'start'`
+  or `'end'`. A wide or full one reads at 14 px. `$for` is a key, a pattern with `*`, a list of them, or
+  `fn (Message $message, Conversation $conversation): bool` to choose by conversation. The first match wins.
+
+  ```php
+  ChatProPlugin::make()
+      ->systemLayout(fn (Message $m, Conversation $c): bool => $c->title === 'Annonces', width: 'full', align: 'start')
+  ```
+- **Your own view per key:** `->systemMessageView('chat.annonces.nouveaute', 'boucle.chat.nouveaute')` — your Blade view
+  draws those messages instead of Chat Pro's notice. `$for` as above; call it again for more keys, the first match wins. The
+  view goes inside the feed row, which keeps `data-fchat-system` and `data-fchat-system-key`, and gets:
+
+  | Variable | |
+  |---|---|
+  | `$message`, `$conversation` | the message and the open conversation |
+  | `$key`, `$params` | its translation key and parameters |
+  | `$text` | the text in the reader's language, plain (escape it: `{{ $text }}`) |
+  | `$html` | safe HTML: the Markdown if it is on for the key, else the escaped text with its line breaks (`{{ $html }}`) |
+  | `$markdown` | whether `$html` is Markdown |
+  | `$cover` | `['url', 'alt', 'width', 'height']` or null |
+  | `$links` | a list of `['url', 'label', 'button', 'color', 'external']` |
+  | `$attachments`, `$files` | the other files: the models, and Chat Pro's grid and cards already rendered |
+  | `$after` | what `ChatHook::SYSTEM_MESSAGE_AFTER` hooks print — put it where you want it |
+  | `$time`, `$layout` | the time; `['width', 'align']` from `systemLayout()` |
+
+  ```blade
+  {{-- resources/views/boucle/chat/nouveaute.blade.php --}}
+  <article class="announcement">
+      @if ($cover) <img src="{{ $cover['url'] }}" alt="{{ $cover['alt'] }}"> @endif
+      <div class="announcement-body">{{ $html }}</div>
+      {{ $after }}
+      @foreach ($links as $link)
+          <x-filament::button tag="a" :href="$link['url']" size="sm">{{ $link['label'] }}</x-filament::button>
+      @endforeach
+      {{ $files }}
+      <time>{{ $time }}</time>
+  </article>
+  ```
+
+  Chat Pro's own notice keeps a fixed order: cover, text, the `SYSTEM_MESSAGE_AFTER` hooks, links, files, time. Its hook no
+  longer prints the links and files, so yours is the only one in that place.
+- **One chime per burst:** several messages of one conversation that come within a few seconds of each other — 19 system
+  messages sent at once — ring once, and keep one toast that counts them («19 new messages»).
 - **Read-only for some members:** `->canWriteInConversationsUsing(fn (Model $user, Conversation $conversation): bool => …)`
   decides who of a conversation's members may write in it — your announcements group, where only system messages and a few
   authors post. Whoever gets `false` reads it and is notified, but gets no composer and cannot react, edit or vote in its
@@ -773,7 +850,7 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Services\SystemMessageService`, `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
+`Services\MessageDeletionService`, `Services\SystemMessageService` (+ `Data\SystemLink`, `Data\SystemFile`), `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
 `Services\ConversationDeletionService`, `Support\TypingChannel`,
 `Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
 `findOrCreate($record, $author)`, `move()`, `merge()`, `delete()`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route

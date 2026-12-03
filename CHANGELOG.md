@@ -2,6 +2,17 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.19.0 - 2026-12-03
+
+- Requires `asignua/filament-chat` ^1.21.
+- New: `->systemMessageView($for, 'boucle.chat.nouveaute')` — your Blade view draws the system messages of a key (or a `*` pattern, a list, a closure of the message and conversation) inside the feed row. It gets the text plain and as safe HTML, the cover, the links, the files, the `SYSTEM_MESSAGE_AFTER` hooks (`$after`), the time and the layout.
+- New: `->systemMarkdown('chat.annonces.*')` — safe Markdown in system messages (paragraphs, lists, inline code, links, tables): HTML escaped, `javascript:` / `data:` links dropped, pictures as their alt text, parameters escaped as text. Previews, toasts, bells and search get it without its marks.
+- New: `->systemLayout($for, width: 'auto'|'wide'|'full', align: 'center'|'start'|'end')` — width and alignment per key or per conversation instead of the centred pill.
+- New: `SystemMessageService::send(cover: …, links: [SystemLink::make($url, $label)->button(), …])` — a cover picture across the top instead of the grid, and several links or Filament buttons. `SystemFile::make($path)->alt('key')` gives a picture its alt text instead of its file name.
+- Changed: Chat Pro draws system messages itself. Without any of the settings above the markup is the free chat's pill as before; its links and files are no longer printed from a `SYSTEM_MESSAGE_AFTER` hook, and the order is fixed: cover, text, the hooks, links, files, time.
+- Changed: the new-message chime rings once per burst of one conversation (messages less than a few seconds apart), not once per message.
+- Upgrading: Composer bump. Messages stored with 1.17's `link:` read the same. Thanks to Twinded for the request.
+
 ## v1.18.0 - 2026-12-03
 
 - New: `->retention(days: …, keep: fn (Builder $query) => $query->where('subject_key', 'like', 'team:%'))` — conversations that `filament-chat-pro:prune-conversations` never deletes (permanent groups, announcements). The closure narrows a query of all conversations to the ones to keep; they are excluded by key, so a NULL column (direct conversations have no `subject_key`) keeps nothing by accident.
