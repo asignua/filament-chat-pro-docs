@@ -2,6 +2,10 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.17.2 - 2026-12-03
+
+- Docs: the README's introduction and comparison cover the support inbox, pins and polls, announcements and UUID / ULID keys; the requirement reads `asignua/filament-chat` ^1.20.1. No code changes.
+
 ## v1.17.1 - 2026-12-03
 
 - Requires `asignua/filament-chat` ^1.20.1.
