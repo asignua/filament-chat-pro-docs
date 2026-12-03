@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.17.1 - 2026-12-03
+
+- Requires `asignua/filament-chat` ^1.20.1.
+- Fixed: the pinned-messages bar scrolled away with the feed instead of staying at its top, and the feed showed through its top edge. It now stays at the top on an opaque frame.
+
 ## v1.17.0 - 2026-12-02
 
 - Requires `asignua/filament-chat` ^1.20.
