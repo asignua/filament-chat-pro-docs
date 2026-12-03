@@ -14,7 +14,9 @@ The paid add-on for [Filament Chat](https://github.com/asignua/filament-chat), t
 chat into a place where work happens: **send files** (drag & drop, the paperclip, **paste a screenshot** straight from the
 clipboard), look at pictures in a **lightbox**, **delete your own messages**, see **«Olga is typing…»** and **search every
 message** you have ever been part of. It runs the chat on **several panels** and gives every record a **discussion** of its
-own that everyone who may see the record can read.
+own that everyone who may see the record can read. A team answers those discussions from a **support inbox** (waiting,
+claim, resolve, reminders, saved replies); groups get **pinned messages** and **polls**; and an **announcements** group can
+carry system messages with pictures and a link, read-only for its members. Integer, UUID and ULID keys all work.
 
 It is built on the free chat's extension seams — a window subclass, render hooks and a few protected methods — not on a fork, so
 the free package keeps updating on its own. Dark mode, RTL locales supported, 47 languages, and every feature is a switch.
@@ -29,6 +31,9 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Real time over Reverb / Pusher / Ably, or polling | ✓ | ✓ |
 | Presence: green "online" dot and "last seen", real time or polling | ✓ | ✓ |
 | Multi-tenancy: separate chats per Filament tenant (or your own tenancy) | ✓ | ✓ |
+| Integer, **UUID and ULID** user and record keys | ✓ | ✓ |
+| System messages: no author, shown in each reader's language, sent from your code | ✓ | ✓ |
+| Close the chat for a request (an admin acting in a panel on someone's behalf) | ✓ | ✓ |
 | RTL, dark mode, 47 languages | ✓ | ✓ |
 | Several chat panels (each with its own people, references and tenancy), shared or per-panel conversations | one panel | ✓ |
 | Record conversations: one discussion per record for everyone who may see it, from a button on the record page; read-only for whom you choose, or not opened in a panel | | ✓ |
@@ -37,7 +42,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Retention, record discussions following merged or deleted records, a person's data export | | ✓ |
 | Support inbox for record discussions: waiting for a reply, claim, resolve; reminders; saved replies | | ✓ |
 | Pinned messages and polls | | ✓ |
-| System messages (no author, shown in each reader's language) | ✓ | ✓ |
+| Announcements: system messages with files and a link, groups read-only for their members | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -88,7 +93,7 @@ access to the private Composer repository. See [LICENSE.md](https://github.com/a
 - PHP 8.3+
 - Laravel 12 or 13
 - Filament 5
-- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.12` (installed with it as a dependency)
+- [`asignua/filament-chat`](https://github.com/asignua/filament-chat) `^1.20.1` (installed with it as a dependency)
 - Real-time chat over Reverb or Pusher for the typing indicator (everything else works with polling)
 
 ## Installation
