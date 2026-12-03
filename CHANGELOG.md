@@ -2,6 +2,11 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.20.0 - 2026-12-03
+
+- New: `->systemMarkdown('chat.annonces.texte', params: ['corps'])` — the named parameters go in as Markdown instead of escaped text, for a body written by your own team. They are made as safe as the key's text (HTML escaped, `javascript:` / `data:` links dropped, pictures as their alt text); the other parameters stay text. When several calls match a key, the parameters of every match count. Previews, toasts, bells and search get them without their marks.
+- Upgrading: Composer bump, nothing to change. Thanks to Twinded for the request.
+
 ## v1.19.0 - 2026-12-03
 
 - Requires `asignua/filament-chat` ^1.21.

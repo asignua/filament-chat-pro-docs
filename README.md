@@ -493,10 +493,16 @@ Blade view for its key. None of it needs the chat's inner markup.
   dropped, a picture shows as its alt text (no request to another server), another site's link opens in a new tab. The
   parameters stay text: their Markdown characters are escaped, so an organiser's `*Pride*` stays as typed (use them outside
   inline code). Previews, toasts, bells and search get the text without its marks. No argument — every system message.
+  A parameter that carries text you wrote yourself (an announcement's body) can be Markdown too: name it in `params:`.
+  It is made as safe as the key's text; put it on a line of its own so its lists and headings read as such. When
+  several calls match a key, the parameters of all of them count.
 
   ```php
   // lang/fr/chat.php: 'annonces' => ['nouveaute' => "### Boucle :version\n\n- Recherche plus rapide\n- Export en `CSV`"]
   ChatProPlugin::make()->systemMarkdown('chat.annonces.*')
+
+  // 'annonces' => ['texte' => "### :titre\n\n:corps"] — :corps is Markdown, :titre stays text
+  ChatProPlugin::make()->systemMarkdown('chat.annonces.texte', params: ['corps'])
   ```
 - **Width and alignment:** `->systemLayout($for, width: 'wide', align: 'start')` instead of the centred pill: `width`
   `'auto'` (the pill, up to 85 %), `'wide'` (a card up to 36 rem) or `'full'` (the feed's width), `align` `'center'`, `'start'`
