@@ -50,6 +50,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Search every message across your conversations | | ✓ |
 | New-message sound (built-in chime or your file) | | ✓ |
 | Desktop notifications: sender, conversation and the start of the message | | ✓ |
+| Web Push: notifications with the browser closed, on phones too | | ✓ |
 | Email digest of unread messages | | ✓ |
 
 Chat Pro is an add-on: it requires the free package and builds on its extension seams, so conversations and settings carry over.
@@ -376,6 +377,46 @@ Nothing to configure; needs `asignua/filament-chat` ^1.8 and its `add_tenant_to_
 - The page must be served over HTTPS (or localhost). They show while the browser is open, on any of its tabs of the panel; with
   the browser closed nothing arrives (that would be Web Push). `desktop_notifications.enabled` / `->desktopNotifications(false)`.
 
+### Web Push
+
+Desktop notifications show while the browser is open. Web Push reaches people with it closed, and on a phone: the browser's
+push service wakes a service worker, which shows the notification.
+
+```php
+$panel->plugin(ChatProPlugin::make()->webPush());
+```
+
+1. `php artisan chat-pro:vapid` prints three lines; add them to `.env` (it never writes the file). The subject must be a `mailto:`
+   address or an `https://` URL (Apple refuses any other; the console warns). New keys later are fine: each browser subscribes
+   again with them on its next visit to the panel, and the rows of the old keys are deleted when the push service refuses them.
+
+   ```
+   CHAT_PRO_VAPID_PUBLIC=…
+   CHAT_PRO_VAPID_PRIVATE=…
+   CHAT_PRO_VAPID_SUBJECT=mailto:you@example.com
+   ```
+
+2. Publish and run the migration (`php artisan filament-chat-pro:install --migrate`; it adds `chat_push_subscriptions`).
+3. Run a queue worker: pushes are queued (`QUEUE_CONNECTION=sync` works, but sends inside the request).
+4. Serve the panel over HTTPS. `minishlink/web-push` is installed with the package.
+
+- **Who gets one.** The people the bell rings: the first unread message of a conversation, and every mention, even in a muted
+  conversation. It does not depend on database notifications. `sendSystem(notify:)` closures are honoured (and are now asked when
+  bells are off but push is on). The text is plain, in the recipient's locale, and a click opens the conversation in its panel.
+- **Turning it on.** The same «Enable notifications» bell in the conversation header; one subscription per browser serves all
+  panels. Logging out stops pushes to that browser. While a tab of the chat is in front of them no push is shown (except on Safari and iPhone and iPad, which always show it).
+- **Every chat panel is a small web app of its own.** Each serves its own service worker and manifest under its own path
+  (`/{panel}/chat-push/sw.js`, `manifest.webmanifest`); nothing is registered at `/`, and a panel at the root path gets no Web Push.
+  A panel with domains gets routes per domain.
+- **Name and icons** of the installed app: `->webPush(name: 'Boucle · Équipe', icons: [['src' => '/img/icon-512.png', 'sizes' => '512x512']])`.
+  Both take a value or a `fn (Panel $panel)` closure; the defaults are the panel's brand name and favicon. `manifest: false` serves no manifest.
+  Settings are installation-wide, like every Pro setting.
+- **iPhone and iPad** need iOS 16.4+ and the site added with «Add to Home Screen» first; the button shows a hint otherwise. Each
+  home-screen app is separate there: someone who adds two panels as two home-screen apps subscribes in each and gets each
+  notification once per app.
+
+`web_push.enabled` / `->webPush(false)`.
+
 ### Email digest
 
 - Messages from others left unread for `digest.after` minutes (60) go to the person's email: one mail with every such
@@ -624,7 +665,7 @@ $panel
   itself — then throws a `RuntimeException` naming the panel; in the console (`migrate`, `queue:work`, `package:discover`,
   deploys) the same problem is only logged as a warning, so deploys keep working. A panel without the chat is not concerned.
 - **Pro settings are installation-wide** (`config/filament-chat-pro.php`, the `ChatProPlugin` setters): attachments, typing,
-  search, sound, desktop notifications, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
+  search, sound, desktop notifications, Web Push, digest, the panel scope and the record-conversation settings are the same on every panel. When two panels
   set the same setting, the panel registered last wins; `canDeleteUsing()` too — the last panel that sets it wins, and a panel that
   does not set it keeps what an earlier one set. Set them once, or identically on each panel.
 - **Closing the chat for a request** (free chat 1.19, `FilamentChatPlugin::make()->closedUsing(fn (): bool => …)` on the panel):
@@ -832,6 +873,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.23** adds Web Push (off by default). To use it: `composer require` bump, publish and run the new `create_filament_chat_pro_push_tables`
+  migration (`php artisan filament-chat-pro:install --migrate`), then follow [Web Push](#web-push). Needs `asignua/filament-chat` ^1.22.
 - **1.14** needs `asignua/filament-chat` `^1.17`. New optional migrations: `create_filament_chat_pro_inbox_tables` (inbox and
   reminders: `chat_conversation_states`, `chat_reminders`), `create_filament_chat_pro_pins_and_polls_tables` (`chat_pins`,
   `chat_polls`, `chat_poll_votes`), and the free chat's `add_system_to_filament_chat_messages` (system messages). Nothing

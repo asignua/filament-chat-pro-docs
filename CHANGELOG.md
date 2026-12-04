@@ -2,6 +2,15 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.23.0 - 2026-12-04
+
+- Requires `asignua/filament-chat` ^1.22.
+- New: Web Push — `->webPush()` sends the notification with the browser closed, on phones too. `php artisan chat-pro:vapid` prints the `.env` lines (`CHAT_PRO_VAPID_PUBLIC` / `PRIVATE` / `SUBJECT`); the new `create_filament_chat_pro_push_tables` migration stores the subscriptions; a queue worker sends them. HTTPS is required; `minishlink/web-push` comes with the package.
+- A push goes to the people the bell rings: the first unread message of a conversation and every mention, even in a muted conversation, independent of database notifications. `sendSystem(notify:)` closures are honoured. The text is plain, in the recipient's locale, and a click opens the conversation in the right panel.
+- Every chat panel serves its own service worker and manifest under its own path (`/{panel}/chat-push/sw.js`, `manifest.webmanifest`); nothing is registered at `/`, and a panel at the root path gets no Web Push. `->webPush(name: …, icons: …)` take a value or a `fn (Panel $panel)` closure; the defaults are the panel's brand name and favicon.
+- The same «Enable notifications» bell turns it on: one subscription per browser serves all panels, logging out stops pushes to it, and no push is shown while a tab of the chat is in front (Safari, iPhone and iPad always show). iPhone and iPad need iOS 16.4+ and «Add to Home Screen»; the button shows a hint otherwise.
+- Upgrading: Composer bump (needs `asignua/filament-chat` ^1.22), then `php artisan filament-chat-pro:install --migrate` (publishes and runs the migration) to use it; nothing changes until `->webPush()` is on. Thanks to Twinded for the request.
+
 ## v1.22.0 - 2026-12-03
 
 - New: desktop notifications on a new message from someone else — the sender, the conversation and the start of the message; a click opens the conversation (in the slide-over, or on the Chat page). Each person enables them with the «Enable notifications» bell in the conversation header (the browser asks for the permission) and turns them off there, per browser. Same rules as the sound: nothing for a muted conversation or a `read_only` one, one tab of the browser shows it, one notification per conversation; none while a tab of the panel is in front of them, where the toast is. The text is read on the server after the toast's checks, never carried by the event. `desktop_notifications.enabled` / `->desktopNotifications(false)`; needs HTTPS.
