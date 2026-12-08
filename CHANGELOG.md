@@ -2,6 +2,12 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.23.2 - 2026-12-08
+
+- Fix: apps that call `Date::use(CarbonImmutable::class)` got a TypeError in the support inbox (waiting time) and when setting a reminder. Date types are now `Carbon\CarbonInterface`, model annotations too. Requires filament-chat ^1.22.1, which has the same fix.
+- The test suite also runs with immutable dates (extra CI step).
+- Upgrading: Composer bump, nothing to change.
+
 ## v1.23.1 - 2026-12-04
 
 - Fix: the Web Push routes (`/{panel}/chat-push/…`) were not registered in an app. Package discovery boots Chat Pro before Filament, which builds the panels, so the routes file found no chat panel, and `->webPush()` on the plugin had not set its switch yet. The routes are now registered once the app has booted, for every chat panel, whether `->webPush()` or `web_push.enabled` switches push on.
