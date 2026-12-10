@@ -667,7 +667,10 @@ app(AgentMessageService::class)->send(
   conversation: nobody is joined, and the bot is not a member, has no unread state and cannot be mentioned.
 - **Direct conversations:** a person's message shows no name or avatar there, but an agent's always does.
 - **In the support inbox:** an agent message is a team reply. It clears «waiting for a reply», and keeps a resolved
-  conversation resolved. The same goes for recomputing the state after a deletion.
+  conversation resolved. The same goes for recomputing the state after a deletion. If your bots only acknowledge
+  («Got it, we're looking into it») and a person should still answer, add `->agentRepliesClearWaiting(false)`: agent
+  messages then leave the inbox state alone (they neither answer, nor make a conversation wait, nor reopen a resolved
+  one), in `recompute()` as well.
 - **Named everywhere:** search hits, the email digest, the deletion notice, bells, desktop notifications and Web Push show
   the agent's name (escaped) instead of «Unknown user».
 - **Rights:** nobody edits an agent message; moderators who may delete (`->deleting()`) can delete it. Send limits
@@ -924,6 +927,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.25** adds `->agentRepliesClearWaiting(false)` for the support inbox. No migration; the default is unchanged (an
+  agent message still answers a waiting conversation).
 - **1.24** adds agent authors (nothing changes until you send one). Needs `asignua/filament-chat` ^1.23.0. Its new
   `add_agent_to_filament_chat_messages` migration is needed only for agent messages, nothing else changes without it: bump,
   `php artisan filament-chat:install`, `php artisan migrate`. See [Agent authors](#agent-authors-messages-from-a-bot-with-no-user-account).

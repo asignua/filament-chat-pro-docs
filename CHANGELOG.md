@@ -2,6 +2,10 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.25.0 - 2026-12-10
+
+- New: `->agentRepliesClearWaiting(false)` (config `inbox.agent_replies_clear_waiting`). Agent messages then leave the support inbox state alone: a conversation keeps waiting after a bot's «Got it, we're looking into it» until a person from the team replies. `InboxService::recompute()` follows the same rule. Default unchanged (an agent message answers).
+
 ## v1.24.0 - 2026-12-10
 
 - Requires `asignua/filament-chat` ^1.23.0. Its new `add_agent_to_filament_chat_messages` migration (`php artisan filament-chat:install`, then `php artisan migrate`) is needed only for agent messages; nothing else changes without it.
