@@ -43,6 +43,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | Support inbox for record discussions: waiting for a reply, claim, resolve; reminders; saved replies | | ✓ |
 | Pinned messages and polls | | ✓ |
 | Announcements: system messages with files and a link, groups read-only for their members | | ✓ |
+| Agent authors: a bot posts under its own name and avatar, no account needed | | ✓ |
 | File attachments: drag & drop, paperclip, **paste a screenshot** from the clipboard | | ✓ |
 | Image lightbox, one-click file download | | ✓ |
 | Delete your own messages | | ✓ |
@@ -628,6 +629,56 @@ Blade view for its key. None of it needs the chat's inner markup.
       ->canWriteInConversationsUsing(fn (User $user, Conversation $c): bool => $c->title !== 'Announcements' || $user->is_staff)
   ```
 
+### Agent authors: messages from a bot, with no user account
+
+Code can write into a conversation under an **agent identity**: a key, a name and an avatar, and no account behind it. It is
+for a triage bot, an assistant or an integration that answers in the chat. (An «agent» in the support inbox below is a
+team member who answers; an agent author is a bot. They are different things.)
+
+```php
+use Asignua\FilamentChatPro\Data\ChatAgent;
+use Asignua\FilamentChatPro\Services\AgentMessageService;
+
+app(AgentMessageService::class)->send(
+    $conversation,
+    ChatAgent::make('triage')->name('Triage agent')->avatar('https://cdn.example.com/bots/triage.png'),
+    'Looking into it. @Anna can you check the invoice?',
+    replyTo: $message->ulid,                // optional: a reply to a message of this conversation
+);
+```
+
+- **`ChatAgent`:** `make($key)` with a key of lowercase letters, digits, `_`, `.` and `-` (up to 64, starting with a letter or
+  digit), `->name()` (1 to 255 characters) and `->avatar()` (an `http(s)://` URL or a path of your app starting with a single
+  `/`; empty means initials). Anything else throws `InvalidArgumentException`. The key is the identity: one key is one author,
+  and it never merges with a person, whatever the key looks like.
+- **Names and avatars, `->agentUsing()`:** every message stores a snapshot of the key, name and avatar, so history stays
+  readable when the bot is gone. Add `->agentUsing(fn (string $key): ?ChatAgent => …)` to the plugin and the profile you
+  return wins over the snapshot, so a renamed bot or a new picture shows in old messages too. Return `null` and the snapshot
+  is used. The resolver cannot change the key, and it is asked once per key per request or queued job, so a rename reaches
+  a long-lived worker without a restart. Keys and profiles are installation-wide: the resolver gets only the key, no
+  conversation or tenant.
+
+  ```php
+  ChatProPlugin::make()
+      ->agentUsing(fn (string $key): ?ChatAgent => Bot::query()->where('key', $key)->first()?->toChatAgent())
+  ```
+- **A normal bubble:** the same text, links and `@mentions` as a person's message; a person can reply to it.
+  Mentions ring like normal mentions (even in a muted conversation) and reach only the **members** of the
+  conversation: nobody is joined, and the bot is not a member, has no unread state and cannot be mentioned.
+- **Direct conversations:** a person's message shows no name or avatar there, but an agent's always does.
+- **In the support inbox:** an agent message is a team reply. It clears «waiting for a reply», and keeps a resolved
+  conversation resolved. The same goes for recomputing the state after a deletion.
+- **Named everywhere:** search hits, the email digest, the deletion notice, bells, desktop notifications and Web Push show
+  the agent's name (escaped) instead of «Unknown user».
+- **Rights:** nobody edits an agent message; moderators who may delete (`->deleting()`) can delete it. Send limits
+  (`->sendLimits()`), `canWriteInConversationsUsing()` and read-only groups do not apply: the code is trusted. The
+  conversation has to belong to the current tenant.
+- **Mentions, replies and records:** mentions and replies follow the chat's `mentions` / `replies` switches, and
+  `referenceType` / `referenceId` attach a record reference.
+- **Migration:** needs `asignua/filament-chat` ^1.23.0 and its `add_agent_to_filament_chat_messages` migration
+  (`composer update`, `php artisan filament-chat:install`, then `php artisan migrate`). Only agent messages need it, nothing
+  else changes without it; before it runs, `send()` throws a `LogicException` that says so.
+
 ### Hidden read receipts
 
 The free chat shows ✓ sent and ✓✓ read on your own messages. `->hideReadReceiptsUsing()` hides some readers' read status from
@@ -873,6 +924,9 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.24** adds agent authors (nothing changes until you send one). Needs `asignua/filament-chat` ^1.23.0. Its new
+  `add_agent_to_filament_chat_messages` migration is needed only for agent messages, nothing else changes without it: bump,
+  `php artisan filament-chat:install`, `php artisan migrate`. See [Agent authors](#agent-authors-messages-from-a-bot-with-no-user-account).
 - **1.23** adds Web Push (off by default). To use it: `composer require` bump, publish and run the new `create_filament_chat_pro_push_tables`
   migration (`php artisan filament-chat-pro:install --migrate`), then follow [Web Push](#web-push). Needs `asignua/filament-chat` ^1.22.
 - **1.14** needs `asignua/filament-chat` `^1.17`. New optional migrations: `create_filament_chat_pro_inbox_tables` (inbox and
@@ -926,7 +980,7 @@ Gate::allows('delete', $message);
 
 Public extension points: `ChatProPlugin` (the setters above), `Livewire\ProChatWindow` (extend it and set it as
 `filament-chat.ui.window_component`), `Models\Message`, `Models\Attachment`, `Services\AttachmentService`,
-`Services\MessageDeletionService`, `Services\SystemMessageService` (+ `Data\SystemLink`, `Data\SystemFile`), `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
+`Services\MessageDeletionService`, `Services\SystemMessageService` (+ `Data\SystemLink`, `Data\SystemFile`), `Services\AgentMessageService` (+ `Data\ChatAgent`), `Repositories\MessageSearchRepository`, `Support\AttachmentHooks` (+ `Enums\AttachmentHook`), `Events\AttachmentDeleted`, `Events\MessageDeleted`, `Events\ConversationDeleted`, `Services\MessageExport`,
 `Services\ConversationDeletionService`, `Support\TypingChannel`,
 `Actions\RecordConversationAction` (`make()`, `applyTo($action)`), `Support\RecordConversations` (`find($record)`,
 `findOrCreate($record, $author)`, `move()`, `merge()`, `delete()`, `mayView($conversation, $user)`, `urlFor($conversation, $user)`), and the route

@@ -2,6 +2,14 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.24.0 - 2026-12-10
+
+- Requires `asignua/filament-chat` ^1.23.0. Its new `add_agent_to_filament_chat_messages` migration (`php artisan filament-chat:install`, then `php artisan migrate`) is needed only for agent messages; nothing else changes without it.
+- New: agent authors. `AgentMessageService::send($conversation, ChatAgent::make('triage')->name('Triage agent')->avatar($url), $body)` posts under an agent identity (key, name, avatar) with no user account: a normal bubble with links, `@mentions` (they ring the conversation's members like any mention) and `replyTo`, always with name and avatar, direct conversations too. Nobody edits it, moderators may delete it, send limits do not apply.
+- New: `->agentUsing(fn (string $key): ?ChatAgent => …)` — a current profile for a key wins over the snapshot stored on each message, so a renamed bot shows everywhere.
+- In the support inbox an agent message is a team reply (clears «waiting»). Search hits, the email digest and the deletion notice name the agent instead of «Unknown user».
+- Upgrading: Composer bump, the free chat's migration; nothing changes until you send an agent message.
+
 ## v1.23.2 - 2026-12-08
 
 - Fix: apps that call `Date::use(CarbonImmutable::class)` got a TypeError in the support inbox (waiting time) and when setting a reminder. Date types are now `Carbon\CarbonInterface`, model annotations too. Requires filament-chat ^1.22.1, which has the same fix.
