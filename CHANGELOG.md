@@ -2,6 +2,12 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.27.0 - 2026-12-11
+
+- Requires `asignua/filament-chat` ^1.24.0.
+- New: `->agentMessagesCountAsUnread(false)` (config `agent_messages.count_as_unread`). Messages from agent authors are then left out of every unread counter and badge, start no «new messages» line and ring nobody about a new message: no bell, toast, sound, desktop notification or Web Push. A mention by an agent still rings the person mentioned. Default unchanged; the email digest keeps its own switch (`->agentMessagesInDigest()`).
+- Upgrading: Composer bump, nothing to change.
+
 ## v1.26.0 - 2026-12-11
 
 - New: `->agentMessagesInDigest(false)` (config `digest.agent_messages`). Messages from agent authors then stay out of the email digest: they are neither mailed nor counted, so a bot's «Got it, we're looking into it» alone sends nobody a mail. A person's message in the same conversation still does, listed without the bot's lines. Default unchanged; unread counters in the chat are unchanged.

@@ -437,7 +437,7 @@ $panel->plugin(ChatProPlugin::make()->webPush());
 - Bots: `->agentMessagesInDigest(false)` (`digest.agent_messages`) leaves messages from [agent authors](#agent-authors-messages-from-a-bot-with-no-user-account)
   out of the digest. They are neither mailed nor counted, so a conversation where only a bot wrote («Got it, we're looking
   into it») sends no mail. A person's message there still does, listed without the bot's lines. Unread counters in the chat
-  do not change.
+  do not change; for those, see `->agentMessagesCountAsUnread(false)` under [agent authors](#agent-authors-messages-from-a-bot-with-no-user-account).
 
 ### Retention and personal data
 
@@ -678,6 +678,12 @@ app(AgentMessageService::class)->send(
 - **Named everywhere:** search hits, the email digest, the deletion notice, bells, desktop notifications and Web Push show
   the agent's name (escaped) instead of «Unknown user». To keep bots out of the digest altogether, use
   `->agentMessagesInDigest(false)` (see [Email digest](#email-digest)).
+- **Unread counters and bells, `->agentMessagesCountAsUnread(false)`:** by default an agent message is unread for every
+  member and rings like a person's. With `false` (config `agent_messages.count_as_unread`) agent messages are left out of
+  every unread counter and badge (navigation, top bar, list, tab title, the record action), start no «new messages» line
+  and ring nobody about a new message: no bell, toast, sound, desktop notification or Web Push. A mention by an agent
+  still rings the person mentioned. A person's message after a bot's is the first unread one and rings as usual. The
+  digest has its own switch (above).
 - **Rights:** nobody edits an agent message; moderators who may delete (`->deleting()`) can delete it. Send limits
   (`->sendLimits()`), `canWriteInConversationsUsing()` and read-only groups do not apply: the code is trusted. The
   conversation has to belong to the current tenant.
@@ -932,6 +938,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.27** adds `->agentMessagesCountAsUnread(false)` for unread counters and bells. Needs `asignua/filament-chat`
+  ^1.24.0; no migration; the default is unchanged (agent messages still count as unread and ring).
 - **1.26** adds `->agentMessagesInDigest(false)` for the email digest. No migration; the default is unchanged (agent
   messages still go into the digest).
 - **1.25** adds `->agentRepliesClearWaiting(false)` for the support inbox. No migration; the default is unchanged (an
