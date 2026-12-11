@@ -2,6 +2,10 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.26.0 - 2026-12-11
+
+- New: `->agentMessagesInDigest(false)` (config `digest.agent_messages`). Messages from agent authors then stay out of the email digest: they are neither mailed nor counted, so a bot's «Got it, we're looking into it» alone sends nobody a mail. A person's message in the same conversation still does, listed without the bot's lines. Default unchanged; unread counters in the chat are unchanged.
+
 ## v1.25.0 - 2026-12-10
 
 - New: `->agentRepliesClearWaiting(false)` (config `inbox.agent_replies_clear_waiting`). Agent messages then leave the support inbox state alone: a conversation keeps waiting after a bot's «Got it, we're looking into it» until a person from the team replies. `InboxService::recompute()` follows the same rule. Default unchanged (an agent message answers).

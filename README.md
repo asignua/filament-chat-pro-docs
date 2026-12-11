@@ -434,6 +434,10 @@ $panel->plugin(ChatProPlugin::make()->webPush());
   — the zone of the times shown (`app.timezone` by default). Without the migration there is no digest.
 - A person refused at a run has those messages marked as seen for the digest: one who regains access later is not mailed about the
   period they were refused (they find the messages in the chat).
+- Bots: `->agentMessagesInDigest(false)` (`digest.agent_messages`) leaves messages from [agent authors](#agent-authors-messages-from-a-bot-with-no-user-account)
+  out of the digest. They are neither mailed nor counted, so a conversation where only a bot wrote («Got it, we're looking
+  into it») sends no mail. A person's message there still does, listed without the bot's lines. Unread counters in the chat
+  do not change.
 
 ### Retention and personal data
 
@@ -672,7 +676,8 @@ app(AgentMessageService::class)->send(
   messages then leave the inbox state alone (they neither answer, nor make a conversation wait, nor reopen a resolved
   one), in `recompute()` as well.
 - **Named everywhere:** search hits, the email digest, the deletion notice, bells, desktop notifications and Web Push show
-  the agent's name (escaped) instead of «Unknown user».
+  the agent's name (escaped) instead of «Unknown user». To keep bots out of the digest altogether, use
+  `->agentMessagesInDigest(false)` (see [Email digest](#email-digest)).
 - **Rights:** nobody edits an agent message; moderators who may delete (`->deleting()`) can delete it. Send limits
   (`->sendLimits()`), `canWriteInConversationsUsing()` and read-only groups do not apply: the code is trusted. The
   conversation has to belong to the current tenant.
@@ -927,6 +932,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.26** adds `->agentMessagesInDigest(false)` for the email digest. No migration; the default is unchanged (agent
+  messages still go into the digest).
 - **1.25** adds `->agentRepliesClearWaiting(false)` for the support inbox. No migration; the default is unchanged (an
   agent message still answers a waiting conversation).
 - **1.24** adds agent authors (nothing changes until you send one). Needs `asignua/filament-chat` ^1.23.0. Its new
