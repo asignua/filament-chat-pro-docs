@@ -2,6 +2,12 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.28.0 - 2026-12-12
+
+- Requires `asignua/filament-chat` ^1.25.0.
+- New: `->agentMentionsRing(false)` (config `agent_messages.mentions_ring`). A mention by an agent author then rings nobody as a mention: no mention bell, toast, sound, desktop notification or Web Push, and it no longer breaks a mute; the name stays highlighted. With `->agentMessagesCountAsUnread(false)` as well, agents never ring anybody. Default unchanged.
+- Upgrading: Composer bump, nothing to change.
+
 ## v1.27.0 - 2026-12-11
 
 - Requires `asignua/filament-chat` ^1.24.0.

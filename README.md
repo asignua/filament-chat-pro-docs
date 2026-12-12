@@ -684,6 +684,11 @@ app(AgentMessageService::class)->send(
   and ring nobody about a new message: no bell, toast, sound, desktop notification or Web Push. A mention by an agent
   still rings the person mentioned. A person's message after a bot's is the first unread one and rings as usual. The
   digest has its own switch (above).
+- **Bots that never ring, `->agentMentionsRing(false)`:** an agent's «@Name» then rings nobody as a mention (config
+  `agent_messages.mentions_ring`): no mention bell, toast, sound, desktop notification or Web Push, and it no longer
+  breaks a mute. The name stays highlighted in the text. Together with `->agentMessagesCountAsUnread(false)`, agents ring
+  nobody at all. Alone, the person mentioned is rung as about any other message (the first unread one, not in a muted
+  conversation). Mentions by people are unchanged.
 - **Rights:** nobody edits an agent message; moderators who may delete (`->deleting()`) can delete it. Send limits
   (`->sendLimits()`), `canWriteInConversationsUsing()` and read-only groups do not apply: the code is trusted. The
   conversation has to belong to the current tenant.
@@ -938,6 +943,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.28** adds `->agentMentionsRing(false)`, so bots never ring, even on a mention. Needs `asignua/filament-chat`
+  ^1.25.0; no migration; the default is unchanged (a mention by an agent still rings).
 - **1.27** adds `->agentMessagesCountAsUnread(false)` for unread counters and bells. Needs `asignua/filament-chat`
   ^1.24.0; no migration; the default is unchanged (agent messages still count as unread and ring).
 - **1.26** adds `->agentMessagesInDigest(false)` for the email digest. No migration; the default is unchanged (agent
