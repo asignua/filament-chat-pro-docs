@@ -6,9 +6,9 @@
             "out": "cover.jpg",
             "query": {
                 "eyebrow": "Pro add-on for Filament Chat",
-                "title": "Files, record threads and a support inbox",
-                "lead": "Paste screenshots and files, give every record its own thread, answer from a shared support inbox, pin what matters, run polls and find anything your team has ever said.",
-                "chips": "Files & screenshots|A thread per record|Support inbox|Pins & polls",
+                "title": "Files, a support inbox, bots and Web Push",
+                "lead": "Paste screenshots and files, give every record its own thread, answer from a shared support inbox, let your bots post under their own name, and reach phones with Web Push when the browser is closed.",
+                "chips": "Files & screenshots|Support inbox|Bot authors|Web Push",
                 "shot": "../../filament-chat-pro/art/cover-source.jpg",
                 "crop": "703,325,2114,1412"
             }
@@ -18,11 +18,11 @@
             "out": "cover-vertical.jpg",
             "query": {
                 "eyebrow": "Pro add-on for Filament Chat",
-                "title": "Files, record threads and a support inbox",
-                "lead": "Paste screenshots and files, give every record its own thread, answer from a shared support inbox, pin what matters, run polls and find anything your team has ever said.",
-                "chips": "Files & screenshots|A thread per record|Support inbox|Pins & polls",
+                "title": "Files, a support inbox, bots and Web Push",
+                "lead": "Paste screenshots and files, give every record its own thread, answer from a shared support inbox, let your bots post under their own name, and reach phones with Web Push when the browser is closed.",
+                "chips": "Files & screenshots|Support inbox|Bot authors|Web Push",
                 "shot": "../../filament-chat-pro/art/cover-source.jpg",
-                "crop": "703,325,2114,1412"
+                "crop": "1345,960,1470,800"
             },
             "width": 600,
             "height": 800

@@ -52,6 +52,7 @@ the free package keeps updating on its own. Dark mode, RTL locales supported, 47
 | New-message sound (built-in chime or your file) | | ✓ |
 | Desktop notifications: sender, conversation and the start of the message | | ✓ |
 | Web Push: notifications with the browser closed, on phones too | | ✓ |
+| Panels as installed apps: offline page, icon badge, your own pushes | | ✓ |
 | Email digest of unread messages | | ✓ |
 
 Chat Pro is an add-on: it requires the free package and builds on its extension seams, so conversations and settings carry over.
@@ -417,6 +418,44 @@ $panel->plugin(ChatProPlugin::make()->webPush());
   notification once per app.
 
 `web_push.enabled` / `->webPush(false)`.
+
+#### Panels as installed apps
+
+Each panel's worker and manifest are the base for installing the panel as an app on a phone or a desktop. These are all
+opt-in, need Web Push on, and are installation-wide:
+
+- **Manifest members.** `->webPush(shortName: 'Équipe', themeColor: '#0f766e', backgroundColor: '#ffffff', lang: 'fr')`, each
+  a value or a `fn (Panel $panel)` closure (config `web_push.short_name`, `theme_color`, `background_color`, `lang`).
+  `short_name` is the label under the home-screen icon and defaults to the name; the others are left out unless set. The
+  theme color also goes into the page's `<meta name="theme-color">`.
+- **Offline page.** `->offlinePage('boucle.offline')` (a view name, or `fn (Panel $panel)` returning a view, an `Htmlable` or
+  HTML; config `web_push.offline_view`). Each panel serves it at `/{panel}/chat-push/offline`; the worker caches it when it
+  installs and shows it when a navigation inside the panel fails for lack of network. Nothing else is cached, and Livewire
+  requests, assets and API calls are never touched, so the page has to carry its own styles and images (inline or `data:`
+  URLs). A changed page changes the worker, and the browser picks it up on its next check, so keep the page the same on
+  every request (no `@csrf`, timestamps or per-user text). A view that fails to render is reported and left out, and the
+  push goes on. With an offline page every page of the panel registers its worker, whether or not the browser subscribed
+  to pushes.
+- **Icon badge.** `->appBadgeUsing(fn (Model $user, Panel $panel): int => …)` gives the count shown on the installed app's
+  icon (the Badging API). It is set on every page load and with every push, the chat's and your own, and cleared at zero.
+  `$panel` is the panel whose app shows it: a push carries the count of the panel whose worker holds that browser's
+  subscription. A closure that throws is reported, and the push still goes out without a badge. On iPhone and iPad the badge
+  needs the Home Screen app and the notification permission.
+- **Your own pushes.** Work news that is not a chat message goes through the same sender and subscriptions:
+
+  ```php
+  use Asignua\FilamentChatPro\Services\AppPushService;
+
+  app(AppPushService::class)->send($user, panel: 'espace', title: 'New assignment', body: 'Rue de la Paix, 2 pm',
+      url: '/espace/assignments/12', tag: 'assignment-12');
+  ```
+
+  It is queued and reaches every browser and installed app where the person turned notifications on. A browser switched
+  Off gets nothing. `panel` gives the icon, plus the URL when none is given (the panel's home). A newer push with the same
+  `tag` replaces the older one. Unlike chat pushes it is always shown, even with a tab of the panel in front. The method
+  returns `false` when Web Push is off and throws for an empty title, a URL over 1024 bytes, a tag over 128 bytes or a panel
+  without Web Push. A URL outside the chat panels opens in a new window. There is no access check:
+  your code decides who gets it.
 
 ### Email digest
 
@@ -943,6 +982,8 @@ participant. `RecordConversationAction::applyTo($action)` gives an action of you
 
 ## Upgrading notes
 
+- **1.29** adds the [installed app options](#panels-as-installed-apps) (offline page, icon badge, `AppPushService`, manifest
+  members). No migration; nothing changes until you set them.
 - **1.28** adds `->agentMentionsRing(false)`, so bots never ring, even on a mention. Needs `asignua/filament-chat`
   ^1.25.0; no migration; the default is unchanged (a mention by an agent still rings).
 - **1.27** adds `->agentMessagesCountAsUnread(false)` for unread counters and bells. Needs `asignua/filament-chat`

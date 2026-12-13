@@ -2,6 +2,15 @@
 
 All notable changes to `asignua/filament-chat-pro` are documented here.
 
+## v1.29.0 - 2026-12-13
+
+- New: panels as installed apps, all opt-in on top of Web Push:
+  - `->offlinePage($view)` (config `web_push.offline_view`): each panel's worker caches that one page and shows it when a navigation fails for lack of network; nothing else is cached or intercepted. With it, every page registers the panel's worker, subscribed or not.
+  - `AppPushService::send($user, $panel, $title, $body, $url, $tag)`: the host app's own pushes (not chat messages) to every subscription of the person, through the same sender; a browser switched Off gets nothing; always shown.
+  - `->appBadgeUsing(fn (Model $user, Panel $panel): int)`: the installed app's icon badge, set on page load and with every push, cleared at zero.
+  - `->webPush(shortName:, themeColor:, backgroundColor:, lang:)` (config keys of the same names): manifest members, plus `<meta name="theme-color">`.
+- Upgrading: Composer bump, nothing to change.
+
 ## v1.28.0 - 2026-12-12
 
 - Requires `asignua/filament-chat` ^1.25.0.
